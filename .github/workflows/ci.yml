@@ -106,7 +106,7 @@ jobs:
 
       - name: Re-export bt/ with BtTree
         run: |
-          npx --prefix .bttree tsx .bttree/packages/server/src/cli.ts export bt --format go
+          npx --prefix .bttree tsx .bttree/packages/server/src/cli.ts export bt --format go --out internal/ai/trees
           go generate ./internal/ai/trees
 
       - name: Committed Go files match the trees

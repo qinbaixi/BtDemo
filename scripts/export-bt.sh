@@ -5,5 +5,5 @@
 # Set OWLBT to override, e.g. OWLBT="node ../BtTree/packages/server/dist/cli.js".
 set -e
 cd "$(dirname "$0")/.."
-${OWLBT:-owlbt} export bt --format go
+${OWLBT:-owlbt} export bt --format go --out internal/ai/trees
 go generate ./internal/ai/trees

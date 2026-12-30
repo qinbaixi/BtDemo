@@ -6,7 +6,7 @@ chcp 65001 >nul
 setlocal
 cd /d "%~dp0.."
 if not defined OWLBT set OWLBT=owlbt
-call %OWLBT% export bt --format go
+call %OWLBT% export bt --format go --out internal/ai/trees
 if errorlevel 1 (
   echo [btdemo] 导出行为树失败
   exit /b 1
