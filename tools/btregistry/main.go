@@ -116,7 +116,7 @@ func main() {
 	if err := os.WriteFile("registry.go", out, 0o644); err != nil {
 		log.Fatal(err)
 	}
-	fmt.Printf("registry.go: %d trees\n", len(trees))
+	fmt.Printf("wrote registry.go (%d trees)\n", len(trees))
 }
 
 // nodeLabels 从 Nodes 字面量里每个条目前一行的注释取出节点名字。
