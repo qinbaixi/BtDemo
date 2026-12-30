@@ -5,6 +5,7 @@
 // 只在升降的时候重画。门通往的房间有奖励时，门上方浮一个奖励图标（drawGateRewards，画在叠加层）。
 
 import type { Container } from 'pixi.js';
+import { DISPLAY, FONT } from '../game/config';
 import type { GateInfo, RoomInfo } from '../net/types';
 import type { ClientLevel } from '../ui/level';
 import { CanvasSprite } from './pixi/canvasSprite';
@@ -150,43 +151,149 @@ function hash(id: string, i: number): number {
   return Math.abs(Math.imul(h ^ i, 2654435761)) % 997;
 }
 
-// 奖励图标的颜色
-const REWARD_COLORS: Record<string, string> = { heal: '#7dffb0', gear: '#ffd06a', boon: '#ff9a4a' };
+type GateBadgeKind = 'boon' | 'rare_boon' | 'gear' | 'heal' | 'boss' | 'exit';
 
-// drawGateRewards 在叠加层（已经是世界坐标）上，给开着、通往还没去过的有奖励房间的门画奖励图标：
-// 门上方一块浮动的圆牌，绿色十字是回血、金色宝剑是装备、橙色火苗是祝福。
+interface GateBadge {
+  kind: GateBadgeKind;
+  label: string;
+  color: string;
+}
+
+const SYMBOL_RE = /^[✦◈♥☠⌂◆⚔]/;
+
+function resolveGateBadge(gate: GateInfo, room: RoomInfo | undefined): GateBadge | null {
+  const raw = (gate.rewardHint || '').trim();
+  if (raw) {
+    const low = raw.toLowerCase();
+    const hasSym = SYMBOL_RE.test(raw);
+    if (raw.includes('首领') || low.includes('boss')) {
+      return { kind: 'boss', label: low === 'boss' ? '☠ 首领' : hasSym ? raw : `☠ ${raw}`, color: '#ff5e52' };
+    }
+    if (raw.includes('出口') || low.includes('exit')) {
+      return { kind: 'exit', label: low === 'exit' ? '⌂ 出口' : hasSym ? raw : `⌂ ${raw}`, color: '#ffd97d' };
+    }
+    if (raw.includes('稀有') || low.includes('rare')) {
+      return { kind: 'rare_boon', label: low === 'rare' || low === 'rare_boon' ? '✦ 稀有祝福' : hasSym ? raw : `✦ ${raw}`, color: '#c77dff' };
+    }
+    if (raw.includes('祝福') || low.includes('boon')) {
+      return { kind: 'boon', label: low === 'boon' ? '✦ 祝福 3选1' : hasSym ? raw : `✦ ${raw}`, color: '#ffb347' };
+    }
+    if (raw.includes('装备') || low.includes('gear')) {
+      return { kind: 'gear', label: low === 'gear' ? '◈ 装备' : hasSym ? raw : `◈ ${raw}`, color: '#ffd06a' };
+    }
+    if (raw.includes('回复') || raw.includes('回血') || raw.includes('治疗') || low.includes('heal')) {
+      return { kind: 'heal', label: low === 'heal' ? '♥ 回复' : hasSym ? raw : `♥ ${raw}`, color: '#7dffb0' };
+    }
+    return { kind: 'boon', label: hasSym ? raw : `✦ ${raw}`, color: '#ffd54a' };
+  }
+  if (!room) return null;
+  if (room.boss) return { kind: 'boss', label: '☠ 首领', color: '#ff5e52' };
+  if (room.id === 'r7' || (room.waves === 0 && !room.reward && room.title.includes('出口'))) {
+    return { kind: 'exit', label: '⌂ 出口', color: '#ffd97d' };
+  }
+  if (room.reward === 'boon') return { kind: 'rare_boon', label: '✦ 稀有祝福', color: '#c77dff' };
+  if (room.reward === 'gear') return { kind: 'gear', label: '◈ 装备', color: '#ffd06a' };
+  if (room.reward === 'heal') return { kind: 'heal', label: '♥ 回复', color: '#7dffb0' };
+  if (room.boonOffer) return { kind: 'boon', label: '✦ 祝福 3选1', color: '#ffb347' };
+  return null;
+}
+
+// drawGateRewards 在叠加层（已经是世界坐标）上，给开着、通往未探索房间或出口的门画奖励徽章与中文标签。
 export function drawGateRewards(
   ctx: CanvasRenderingContext2D, gates: GateInfo[], rooms: RoomInfo[], level: ClientLevel | null, now: number,
 ): void {
   if (!level) return;
   for (const gate of gates) {
     if (gate.key && !level.keys.has(gate.key)) drawLock(ctx, gate, now);
+    if (gate.bare || !level.open.has(gate.id)) continue;
     const room = rooms.find((candidate) => candidate.id === gate.to);
-    if (!room?.reward || !level.open.has(gate.id) || level.rooms.get(room.id)?.phase !== 'idle') continue;
-    const color = REWARD_COLORS[room.reward] ?? '#ffffff';
+    const badge = resolveGateBadge(gate, room);
+    if (!badge) continue;
+    const phase = room ? level.rooms.get(room.id)?.phase : undefined;
+    if (room && phase !== 'idle' && !(badge.kind === 'exit' && phase !== 'skipped')) continue;
+
+    const color = badge.color;
     const x = gate.x + gate.w / 2;
-    const y = gate.y + gate.h / 2 - 74 + Math.sin(now / 420 + x) * 4;
+    const y = gate.y + gate.h / 2 - 76 + Math.sin(now / 420 + x) * 4;
     ctx.save();
     ctx.translate(x, y);
-    // 底下一道光柱连到门上
-    const beam = ctx.createLinearGradient(0, 0, 0, 70);
+    // 底下一道柔和光柱连到门上
+    const beam = ctx.createLinearGradient(0, 0, 0, 72);
     beam.addColorStop(0, color + '66');
     beam.addColorStop(1, color + '00');
     ctx.fillStyle = beam;
-    ctx.fillRect(-3, 0, 6, 70);
-    // 圆牌
+    ctx.fillRect(-3.5, 0, 7, 72);
+
+    // 外圈发光晕
+    const pulse = 0.7 + 0.3 * Math.sin(now / 360 + x);
     ctx.beginPath();
-    ctx.arc(0, 0, 15, 0, TAU);
-    ctx.fillStyle = 'rgba(12,8,14,0.9)';
+    ctx.arc(0, 0, 19, 0, TAU);
+    ctx.fillStyle = color + (pulse > 0.85 ? '2b' : '1d');
     ctx.fill();
-    ctx.lineWidth = 2.5;
+
+    // 暗漆八角徽章底 + 彩金描边
+    drawOctagon(ctx, 16);
+    ctx.fillStyle = 'rgba(9,6,12,0.94)';
+    ctx.fill();
+    ctx.lineWidth = 2.2;
     ctx.strokeStyle = color;
     ctx.stroke();
+
+    // 内圈细线
+    drawOctagon(ctx, 12.5);
+    ctx.lineWidth = 0.9;
+    ctx.strokeStyle = 'rgba(232,182,90,0.45)';
+    ctx.stroke();
+
     ctx.fillStyle = color;
     ctx.strokeStyle = color;
-    drawRewardGlyph(ctx, room.reward);
+    drawRewardGlyph(ctx, badge.kind);
+
+    // 徽章下方：清晰可读的中文奖励铭牌
+    ctx.font = `bold 12px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const textW = ctx.measureText(badge.label).width;
+    const pillW = textW + 16;
+    const pillH = 20;
+    const pillY = 27;
+    drawChamferRect(ctx, -pillW / 2, pillY - pillH / 2, pillW, pillH, 4);
+    ctx.fillStyle = 'rgba(9,6,12,0.92)';
+    ctx.fill();
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = color + 'cc';
+    ctx.stroke();
+    ctx.fillStyle = '#fbe9c0';
+    ctx.fillText(badge.label, 0, pillY + 0.5);
     ctx.restore();
   }
+}
+
+function drawOctagon(ctx: CanvasRenderingContext2D, r: number): void {
+  const k = r * 0.42;
+  ctx.beginPath();
+  ctx.moveTo(-k, -r);
+  ctx.lineTo(k, -r);
+  ctx.lineTo(r, -k);
+  ctx.lineTo(r, k);
+  ctx.lineTo(k, r);
+  ctx.lineTo(-k, r);
+  ctx.lineTo(-r, k);
+  ctx.lineTo(-r, -k);
+  ctx.closePath();
+}
+
+function drawChamferRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, cut: number): void {
+  ctx.beginPath();
+  ctx.moveTo(x + cut, y);
+  ctx.lineTo(x + w - cut, y);
+  ctx.lineTo(x + w, y + cut);
+  ctx.lineTo(x + w, y + h - cut);
+  ctx.lineTo(x + w - cut, y + h);
+  ctx.lineTo(x + cut, y + h);
+  ctx.lineTo(x, y + h - cut);
+  ctx.lineTo(x, y + cut);
+  ctx.closePath();
 }
 
 // drawLock 在要钥匙的门上画一把挂锁，下面写要哪把钥匙；拿到钥匙后不画。
@@ -212,7 +319,7 @@ function drawLock(ctx: CanvasRenderingContext2D, gate: GateInfo, now: number): v
   ctx.arc(0, -1, 2, 0, TAU);
   ctx.fill();
   ctx.fillRect(-0.9, -1, 1.8, 4.5);
-  ctx.font = '12px sans-serif';
+  ctx.font = `bold 12px ${DISPLAY}`;
   ctx.textAlign = 'center';
   ctx.lineWidth = 3;
   ctx.strokeStyle = 'rgba(8,4,10,0.9)';
@@ -222,27 +329,70 @@ function drawLock(ctx: CanvasRenderingContext2D, gate: GateInfo, now: number): v
   ctx.restore();
 }
 
-function drawRewardGlyph(ctx: CanvasRenderingContext2D, reward: string): void {
+function drawRewardGlyph(ctx: CanvasRenderingContext2D, kind: GateBadgeKind): void {
   ctx.beginPath();
-  if (reward === 'heal') {
-    ctx.rect(-2.5, -8, 5, 16);
-    ctx.rect(-8, -2.5, 16, 5);
+  if (kind === 'heal') {
+    ctx.rect(-2.4, -7.5, 4.8, 15);
+    ctx.rect(-7.5, -2.4, 15, 4.8);
     ctx.fill();
-  } else if (reward === 'gear') {
-    ctx.lineWidth = 2.6;
-    ctx.moveTo(-6, 6);
-    ctx.lineTo(7, -7);
+  } else if (kind === 'gear') {
+    // 菱形护符 / 武器徽记
+    ctx.moveTo(0, -8.5);
+    ctx.lineTo(7, 0);
+    ctx.lineTo(0, 8.5);
+    ctx.lineTo(-7, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#09060c';
+    ctx.beginPath();
+    ctx.moveTo(0, -3.5);
+    ctx.lineTo(3, 0);
+    ctx.lineTo(0, 3.5);
+    ctx.lineTo(-3, 0);
+    ctx.closePath();
+    ctx.fill();
+  } else if (kind === 'boss') {
+    // 简洁骷髅徽记
+    ctx.arc(0, -1.5, 6.2, Math.PI, 0);
+    ctx.lineTo(5.2, 4.5);
+    ctx.lineTo(2.4, 4.5);
+    ctx.lineTo(2.4, 7.5);
+    ctx.lineTo(-2.4, 7.5);
+    ctx.lineTo(-2.4, 4.5);
+    ctx.lineTo(-5.2, 4.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#09060c';
+    ctx.beginPath();
+    ctx.arc(-2.4, -1, 1.5, 0, TAU);
+    ctx.arc(2.4, -1, 1.5, 0, TAU);
+    ctx.fill();
+  } else if (kind === 'exit') {
+    // 出口拱门
+    ctx.lineWidth = 2.2;
+    ctx.arc(0, -1, 5.5, Math.PI, 0);
+    ctx.lineTo(5.5, 7);
+    ctx.lineTo(-5.5, 7);
+    ctx.closePath();
     ctx.stroke();
     ctx.beginPath();
-    ctx.lineWidth = 2.2;
-    ctx.moveTo(-7, 1);
-    ctx.lineTo(-1, 7);
+    ctx.moveTo(0, 5);
+    ctx.lineTo(0, -3);
+    ctx.moveTo(-2.8, -0.5);
+    ctx.lineTo(0, -3.5);
+    ctx.lineTo(2.8, -0.5);
     ctx.stroke();
   } else {
-    ctx.moveTo(0, -9);
-    ctx.quadraticCurveTo(7, -1, 4, 6);
-    ctx.quadraticCurveTo(0, 9, -4, 6);
-    ctx.quadraticCurveTo(-7, -1, 0, -9);
+    // 祝福 / 稀有祝福：四角星芒
+    const outer = kind === 'rare_boon' ? 9.5 : 8.5;
+    const inner = kind === 'rare_boon' ? 3.2 : 2.6;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * TAU - Math.PI / 2;
+      const r = i % 2 === 0 ? outer : inner;
+      if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+      else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    ctx.closePath();
     ctx.fill();
   }
 }

@@ -7,22 +7,26 @@
 // 门的颜色按去的场景：去墓园是幽紫色，回村子是暖金色，没配的场景用青色。
 
 import type { Container } from 'pixi.js';
-import { FONT, ZONE_ASPECT } from '../game/config';
+import { DISPLAY, FONT, ZONE_ASPECT } from '../game/config';
 import { hypot } from '../game/math';
 import type { PortalInfo } from '../net/types';
 import type { FX } from './fx';
 import { CanvasSprite } from './pixi/canvasSprite';
 
 const TAU = Math.PI * 2;
-const DWELL_MS = 600;           // 站进去多久出发（服务端 portal.Dwell）
+const DWELL_MS = 600;           // 站进去多久出发（服务端 portal.Dwell 默认）
+const PROXIMITY_PAD = 64;       // 靠近传送门这么远时亮起外符文环与交互标签
 const RIM = 9;                  // 门框石圈的宽度（压扁前）
 const ARMS = 5;                 // 漩涡光臂的条数
 
 // 去各个场景的门的颜色：[亮色, 暗色]
 const PORTAL_COLORS: Record<string, [string, string]> = {
-  graveyard: ['#b99bff', '#2a1846'],
-  village: ['#ffd98a', '#3a2610'],
+  village:    ['#f0c45e', '#3a2610'],
+  graveyard:  ['#a86ef5', '#271444'],
+  wolf_trail: ['#58d68d', '#0f2e1f'],
+  crypt:      ['#56d8e8', '#0d2b38'],
 };
+const EXIT_COLORS: [string, string] = ['#ffd97d', '#3e290b'];
 const DEFAULT_COLORS: [string, string] = ['#8ef0ff', '#0f2c38'];
 
 type RGB = [number, number, number];
@@ -41,8 +45,14 @@ function whiten([r, g, b]: RGB, k: number): RGB {
 }
 
 function colorsOf(portal: PortalInfo): { light: RGB; dark: RGB; hex: string } {
-  const [light, dark] = PORTAL_COLORS[portal.to] || DEFAULT_COLORS;
+  const [light, dark] = portal.kind === 'exit'
+    ? EXIT_COLORS
+    : PORTAL_COLORS[portal.to] || DEFAULT_COLORS;
   return { light: rgbOf(light), dark: rgbOf(dark), hex: light };
+}
+
+export function portalColorHex(portal: PortalInfo): string {
+  return colorsOf(portal).hex;
 }
 
 // boxOf 是门的画布范围（世界坐标）：门框外沿再留一点给描边和光晕
@@ -277,36 +287,147 @@ export function portalLights(
 // standIn 记下自己站进门的时刻，画出发进度用（服务端站够 0.6 秒才出发，这里只是估计）。
 let standing: { portal: PortalInfo; since: number } | null = null;
 
-// drawPortalLabels 在叠加层上给每扇门写“通往 xx”，自己站在门里时画一圈出发进度。
+// drawPortalLabels 在叠加层上给每扇门写标签：靠近门（r + 64px）时画脉动外符文环与交互铭牌；
+// 只有非确认门（confirm === false）在玩家站进去时画停留进度弧，确认副本门不画进度弧以免误导。
 // ctx 已经是世界坐标；me 是自己脚下的位置（死了或还没进游戏为 null）。
 export function drawPortalLabels(
   ctx: CanvasRenderingContext2D, portals: PortalInfo[], me: { x: number; y: number } | null, now: number,
 ): void {
   let inside: PortalInfo | null = null;
   for (const portal of portals) {
-    const { light } = colorsOf(portal);
-    const y = portal.y - (portal.r + RIM) * ZONE_ASPECT - 14;
-    ctx.font = `bold 13px ${FONT}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'alphabetic';
-    ctx.lineWidth = 3.5;
-    ctx.strokeStyle = 'rgba(8,5,10,0.9)';
-    const text = `通往 ${portal.toName}`;
-    ctx.strokeText(text, portal.x, y);
-    ctx.fillStyle = rgba(whiten(light, 0.35), 1);
-    ctx.fillText(text, portal.x, y);
-    if (me && hypot(me.x, me.y, portal.x, portal.y) <= portal.r) inside = portal;
+    const { light, hex } = colorsOf(portal);
+    const dist = me ? hypot(me.x, me.y, portal.x, portal.y) : Infinity;
+    const near = dist <= portal.r + PROXIMITY_PAD;
+
+    if (near) {
+      drawProximityRing(ctx, portal, light, now);
+    }
+
+    const baseY = portal.y - (portal.r + RIM) * ZONE_ASPECT - 14;
+    if (near) {
+      drawNearLabel(ctx, portal, light, hex, baseY, now);
+    } else {
+      ctx.save();
+      ctx.font = `bold 13px ${DISPLAY}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'alphabetic';
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = 'rgba(8,5,10,0.92)';
+      const text = portal.kind === 'exit' ? `出口 · ${portal.toName}` : `通往 ${portal.toName}`;
+      ctx.strokeText(text, portal.x, baseY);
+      ctx.fillStyle = rgba(whiten(light, 0.35), 1);
+      ctx.fillText(text, portal.x, baseY);
+      ctx.restore();
+    }
+
+    // 确认型副本门绝不画停留传送进度弧，明确传达不会误触传送
+    if (!portal.confirm && me && dist <= portal.r) inside = portal;
   }
+
   if (!inside) { standing = null; return; }
   if (standing?.portal !== inside) standing = { portal: inside, since: now };
-  const progress = Math.min(1, (now - standing.since) / DWELL_MS);
+  const dwellMs = inside.dwell > 0 ? inside.dwell * 1000 : DWELL_MS;
+  const progress = Math.min(1, (now - standing.since) / dwellMs);
   ctx.save();
   ctx.translate(inside.x, inside.y);
   ctx.scale(1, ZONE_ASPECT);
   ctx.beginPath();
   ctx.arc(0, 0, inside.r + RIM + 4, -Math.PI / 2, -Math.PI / 2 + progress * TAU);
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = rgba(whiten(colorsOf(inside).light, 0.5), 0.9);
+  ctx.lineWidth = 3.2;
+  ctx.strokeStyle = rgba(whiten(colorsOf(inside).light, 0.55), 0.95);
   ctx.stroke();
+  ctx.restore();
+}
+
+// drawProximityRing 玩家靠近传送门时在门外圈画一道缓慢旋转、呼吸脉动的符文环。
+function drawProximityRing(ctx: CanvasRenderingContext2D, portal: PortalInfo, light: RGB, now: number): void {
+  const pulse = 0.5 + 0.5 * Math.sin(now / 280);
+  const ringR = portal.r + RIM + 11 + pulse * 4;
+  const spin = now / 1800;
+  ctx.save();
+  ctx.translate(portal.x, portal.y);
+  ctx.scale(1, ZONE_ASPECT);
+
+  // 柔和外圈光带
+  ctx.strokeStyle = rgba(light, 0.28 + 0.22 * pulse);
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.arc(0, 0, ringR, 0, TAU);
+  ctx.stroke();
+
+  // 旋转虚线符文环
+  ctx.save();
+  ctx.rotate(spin);
+  ctx.setLineDash([12, 8]);
+  ctx.strokeStyle = rgba(whiten(light, 0.45), 0.8 + 0.2 * pulse);
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(0, 0, ringR, 0, TAU);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // 八个方位的小菱形符文刻点
+  ctx.fillStyle = rgba(whiten(light, 0.65), 0.85);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * TAU;
+    const rx = Math.cos(a) * (ringR + 1);
+    const ry = Math.sin(a) * (ringR + 1);
+    ctx.beginPath();
+    ctx.moveTo(rx, ry - 3.2);
+    ctx.lineTo(rx + 2.6, ry);
+    ctx.lineTo(rx, ry + 3.2);
+    ctx.lineTo(rx - 2.6, ry);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+  ctx.restore();
+}
+
+// drawNearLabel 玩家在交互距离内时画暗漆切角交互浮标（[F] 进入黑松林道 / [F] 或驻留前往...）。
+function drawNearLabel(
+  ctx: CanvasRenderingContext2D, portal: PortalInfo, light: RGB, hex: string, baseY: number, now: number,
+): void {
+  const bob = Math.sin(now / 340) * 2.2;
+  const label = portal.confirm ? `[F] 进入${portal.toName}` : `[F] 或驻留前往${portal.toName}`;
+  ctx.save();
+  ctx.font = `bold 13px ${FONT}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const textW = ctx.measureText(label).width;
+  const padX = 12;
+  const w = textW + padX * 2;
+  const h = 24;
+  const x = portal.x - w / 2;
+  const y = baseY - h + 4 + bob;
+  const cut = 5;
+
+  // 暗漆八角切角底
+  ctx.beginPath();
+  ctx.moveTo(x + cut, y);
+  ctx.lineTo(x + w - cut, y);
+  ctx.lineTo(x + w, y + cut);
+  ctx.lineTo(x + w, y + h - cut);
+  ctx.lineTo(x + w - cut, y + h);
+  ctx.lineTo(x + cut, y + h);
+  ctx.lineTo(x, y + h - cut);
+  ctx.lineTo(x, y + cut);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(9,6,12,0.92)';
+  ctx.fill();
+  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = hex;
+  ctx.stroke();
+
+  // [F] 金色高亮 + 后半段暖象牙字
+  const keyPart = '[F]';
+  const restPart = label.slice(keyPart.length);
+  const kw = ctx.measureText(keyPart).width;
+  const startX = portal.x - textW / 2;
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#ffd54a';
+  ctx.fillText(keyPart, startX, y + h / 2 + 0.5);
+  ctx.fillStyle = rgba(whiten(light, 0.72), 1);
+  ctx.fillText(restPart, startX + kw, y + h / 2 + 0.5);
   ctx.restore();
 }

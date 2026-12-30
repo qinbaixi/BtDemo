@@ -81,7 +81,7 @@ func (sys *System) Tick() {
 func (sys *System) UpdateBuffs(entity *core.Entity) {
 	now := sys.state.Now()
 	if filterBuffs(entity, func(buff *core.Buff) bool { return buff.Until > now }) {
-		attr.Recalc(entity)
+		attr.RecalcWith(entity, sys.roguelikeCfg())
 	}
 }
 
@@ -154,6 +154,7 @@ func (sys *System) CalcDamage(src, dst *core.Entity, skill *config.Skill) (int, 
 			}
 		}
 	}
+	dmg = sys.applyBoonDamageMods(src, dst, dmg)
 	crit := core.Roll(sys.state.Rand, src.Attr.Crit)
 	// 伏击（ambush 特效）：位移后限定时间内的下一次伤害必定暴击，打中（没被免疫）才算用掉，见 damage
 	if src.AmbushUntil > sys.state.Now() {
@@ -271,6 +272,7 @@ func (sys *System) CastAimed(
 		sys.grid.Moved(entity)
 		sys.state.Events.Emit(entity, event)
 		sys.startAmbush(entity)
+		sys.onDash(entity)
 	case "line":
 		dir, ok := unit(aimX, aimY)
 		if !ok {
@@ -305,6 +307,7 @@ func (sys *System) CastAimed(
 		if err := sys.startCharge(entity, skill, targetID); err != nil {
 			return err
 		}
+		sys.onDash(entity)
 	case "rally":
 		sys.rally(entity, skill)
 	case "quake":
@@ -475,7 +478,7 @@ func (sys *System) addBuff(entity *core.Entity, cfg *config.Buff) *core.Event {
 		},
 	)
 	entity.MarkDirty(core.DirtyShield | core.DirtyLooks)
-	attr.Recalc(entity)
+	attr.RecalcWith(entity, sys.roguelikeCfg())
 	event := &core.Event{
 		Kind: pb.EventKind_BUFF.Enum(),
 		Dst:  core.I32(entity.ID),
@@ -584,7 +587,7 @@ func (sys *System) damage(
 	dst.LastHitAt = sys.state.Now()
 	sys.state.Events.Emit(dst, event)
 	if dst.HP <= 0 {
-		sys.Kill(dst, src)
+		sys.kill(dst, src, proc != "")
 	}
 	return result
 }
@@ -624,7 +627,7 @@ func (sys *System) absorb(entity *core.Entity, dmg int) int {
 			entity,
 			func(buff *core.Buff) bool { return buff.Cfg.ShieldPct == 0 || buff.Absorb > 0 },
 		) {
-			attr.Recalc(entity)
+			attr.RecalcWith(entity, sys.roguelikeCfg())
 		}
 	}
 	return total
@@ -633,6 +636,10 @@ func (sys *System) absorb(entity *core.Entity, dmg int) int {
 // Kill 将 entity 标记为死亡，安排其重生，并奖励击杀者。
 // 宠物打死的，经验和掉落记给它的主人；宠物自己死了按 world.yaml 的 pet.respawn 复活。
 func (sys *System) Kill(entity, killer *core.Entity) {
+	sys.kill(entity, killer, false)
+}
+
+func (sys *System) kill(entity, killer *core.Entity, fromProc bool) {
 	if entity.Dead {
 		return
 	}
@@ -669,6 +676,7 @@ func (sys *System) Kill(entity, killer *core.Entity) {
 		}
 	}
 	entity.RespawnAt = sys.state.Now() + delay
+	sys.onKill(entity, killer, fromProc)
 	// 尸体保留在网格中，使观察者在其重生前仍能看到它。
 }
 

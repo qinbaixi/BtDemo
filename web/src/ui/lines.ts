@@ -22,7 +22,10 @@ export function initLines(sendMsg: (msg: ClientMessage) => void): void {
   badge.className = 'scene-badge hidden';
   badge.title = '线路（N 键）';
   badge.addEventListener('pointerdown', (event) => event.stopPropagation());
-  badge.addEventListener('click', () => toggleLines());
+  badge.addEventListener('click', () => {
+    if (state.scene?.dungeon) return;
+    toggleLines();
+  });
 
   panel = document.createElement('div');
   panel.id = 'lines';
@@ -55,9 +58,14 @@ export function renderSceneBadge(): void {
   const scene = state.scene;
   badge.classList.toggle('hidden', !scene);
   if (!scene) {
+    badge.classList.remove('dungeon', 'town');
     closeLines();
     return;
   }
+  badge.classList.toggle('dungeon', !!scene.dungeon);
+  badge.classList.toggle('town', !!scene.town);
+  badge.title = scene.dungeon ? `${scene.name} · 单人副本` : '线路（N 键）';
+  if (scene.dungeon) closeLines();
   badge.textContent = scene.dungeon ? `${scene.name} · 副本` : `${scene.name} · ${scene.line} 线`;
   if (state.linesOpen) send({ t: 'lines' });   // 换了线，面板里的“当前”跟着变
 }

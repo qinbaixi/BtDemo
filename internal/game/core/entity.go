@@ -42,6 +42,7 @@ type Entity struct {
 	Brain
 	Inventory
 	Companion
+	Roguelike
 	Sync
 }
 

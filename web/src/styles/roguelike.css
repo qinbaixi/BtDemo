@@ -1,0 +1,1184 @@
+/* ======================= 肉鸽系统 UI（祝福三选一 / 羁绊栏 / 副本进度条 / 结算 / 撤退 / 分解） ======================= */
+/* 沿用暗金黑漆 + 切角八边形（0 圆角）+ 衬线标题 + 等宽数字的冥界视觉语言 */
+
+/* ---------- 通用模态遮罩与按钮 ---------- */
+.rl-modal {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 16px;
+  background: radial-gradient(ellipse at center, rgba(16, 10, 22, 0.72), rgba(4, 2, 7, 0.88));
+  backdrop-filter: blur(4px);
+  pointer-events: auto;
+  animation: rl-fade-in 0.22s ease-out;
+}
+.rl-modal.hidden { display: none; }
+
+.rl-panel {
+  position: relative;
+  background: var(--panel);
+  border: 1px solid rgba(224, 178, 90, 0.65);
+  border-radius: 0;
+  box-shadow:
+    inset 0 0 0 3px rgba(9, 6, 12, 0.92),
+    inset 0 0 0 4px rgba(224, 178, 90, 0.26),
+    0 16px 48px rgba(0, 0, 0, 0.78);
+  clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 14px, 100% calc(100% - 14px), calc(100% - 14px) 100%, 14px 100%, 0 calc(100% - 14px), 0 14px);
+  animation: rl-panel-in 0.26s cubic-bezier(0.2, 0.9, 0.3, 1.05);
+}
+
+.rl-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 18px;
+  border: 1px solid rgba(224, 178, 90, 0.55);
+  border-radius: 0;
+  background: rgba(14, 10, 18, 0.9);
+  color: #fbe9c0;
+  font-family: var(--display);
+  font-size: 14px;
+  letter-spacing: 1.5px;
+  cursor: pointer;
+  clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px);
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.12s ease;
+  font-variant-numeric: tabular-nums;
+}
+.rl-btn:hover:not(:disabled) {
+  border-color: var(--gold);
+  background: rgba(232, 182, 90, 0.18);
+  color: #fff;
+}
+.rl-btn:active:not(:disabled) { transform: scale(0.97); }
+.rl-btn:disabled { opacity: 0.38; cursor: not-allowed; }
+
+.rl-btn.primary {
+  border-color: var(--gold);
+  background: linear-gradient(180deg, rgba(232, 182, 90, 0.36), rgba(160, 108, 32, 0.22));
+  color: #fff6dc;
+  box-shadow: inset 0 0 12px rgba(232, 182, 90, 0.18);
+}
+.rl-btn.primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, rgba(232, 182, 90, 0.52), rgba(178, 122, 40, 0.32));
+}
+
+.rl-btn.danger {
+  border-color: rgba(239, 83, 80, 0.72);
+  background: linear-gradient(180deg, rgba(196, 38, 42, 0.36), rgba(110, 18, 24, 0.26));
+  color: #ffd7d4;
+}
+.rl-btn.danger:hover:not(:disabled) {
+  border-color: #ff6b6b;
+  background: linear-gradient(180deg, rgba(220, 52, 56, 0.52), rgba(130, 22, 28, 0.36));
+  color: #fff;
+}
+
+.rl-btn.ghost {
+  border-color: rgba(224, 178, 90, 0.28);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--muted);
+}
+.rl-btn.ghost:hover:not(:disabled) {
+  border-color: rgba(224, 178, 90, 0.6);
+  color: #fbe9c0;
+}
+
+.rl-keycap {
+  display: inline-block;
+  padding: 0 5px;
+  font-family: var(--font);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0;
+  color: #09060c;
+  background: var(--gold);
+  line-height: 1.5;
+}
+.rl-btn.ghost .rl-keycap {
+  background: rgba(224, 178, 90, 0.24);
+  color: #fbe9c0;
+}
+
+/* ---------- 1. 祝福三选一弹窗 (z-index: 22) ---------- */
+.boon-modal { z-index: 22; }
+
+.boon-panel {
+  width: min(880px, 100%);
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  padding: 20px 24px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.boon-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(224, 178, 90, 0.24);
+}
+.boon-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.boon-title {
+  font-family: var(--display);
+  font-size: 24px;
+  letter-spacing: 4px;
+  color: #fbe9c0;
+  text-shadow: 0 0 18px rgba(232, 182, 90, 0.48), 0 2px 0 #000;
+}
+.boon-guarantee {
+  padding: 2px 10px;
+  border: 1px solid var(--gold);
+  background: linear-gradient(180deg, rgba(232, 182, 90, 0.34), rgba(145, 92, 22, 0.22));
+  color: #fff2c6;
+  font-family: var(--display);
+  font-size: 12px;
+  letter-spacing: 1.5px;
+  box-shadow: 0 0 12px rgba(232, 182, 90, 0.28);
+}
+.boon-subtitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+  letter-spacing: 1px;
+}
+.boon-tier-pill {
+  padding: 1px 8px;
+  border: 1px solid color-mix(in srgb, var(--tier-color, var(--gold)) 65%, transparent);
+  background: color-mix(in srgb, var(--tier-color, var(--gold)) 14%, rgba(9, 6, 12, 0.85));
+  color: var(--tier-color, var(--gold));
+  font-family: var(--display);
+  font-size: 11px;
+  letter-spacing: 1px;
+}
+
+.boon-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.boon-cards[data-count="2"] {
+  grid-template-columns: repeat(2, minmax(0, 320px));
+  justify-content: center;
+}
+.boon-cards[data-count="1"] {
+  grid-template-columns: minmax(0, 340px);
+  justify-content: center;
+}
+
+.boon-card {
+  --rarity-color: #d8d0c0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: 16px 15px 14px;
+  border: 0;
+  border-radius: 0;
+  background:
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--rarity-color) 18%, transparent), transparent 64%),
+    linear-gradient(180deg, rgba(24, 17, 28, 0.94), rgba(10, 7, 13, 0.97));
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% calc(100% - 12px), calc(100% - 12px) 100%, 12px 100%, 0 calc(100% - 12px), 0 12px);
+  box-shadow:
+    inset 0 0 0 1.5px var(--rarity-color),
+    inset 0 0 0 4px rgba(8, 5, 11, 0.92),
+    inset 0 0 0 5px color-mix(in srgb, var(--rarity-color) 32%, transparent),
+    0 8px 24px rgba(0, 0, 0, 0.55);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+  animation: boon-card-in 0.34s cubic-bezier(0.2, 0.9, 0.3, 1.1) backwards;
+  animation-delay: calc(var(--card-idx, 0) * 80ms);
+}
+
+.boon-card[data-rarity="rare"] {
+  --rarity-color: #5fa8ff;
+}
+.boon-card[data-rarity="epic"] {
+  --rarity-color: #c77dff;
+  box-shadow:
+    inset 0 0 0 2px #c77dff,
+    inset 0 0 0 4px rgba(8, 5, 11, 0.92),
+    inset 0 0 0 5px rgba(199, 125, 255, 0.45),
+    0 0 24px rgba(199, 125, 255, 0.22),
+    0 8px 26px rgba(0, 0, 0, 0.6);
+}
+.boon-card.cursed {
+  --rarity-color: #ff4c60;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(255, 58, 78, 0.24), transparent 64%),
+    linear-gradient(180deg, rgba(30, 10, 16, 0.96), rgba(12, 5, 10, 0.98));
+  box-shadow:
+    inset 0 0 0 2px #ff4c60,
+    inset 0 0 0 4px rgba(12, 4, 8, 0.94),
+    inset 0 0 0 5px rgba(255, 76, 96, 0.4),
+    0 0 24px rgba(255, 58, 78, 0.24),
+    0 8px 26px rgba(0, 0, 0, 0.65);
+}
+
+.boon-card:hover:not(:disabled) {
+  transform: translateY(-4px);
+  filter: brightness(1.12);
+  box-shadow:
+    inset 0 0 0 2px var(--rarity-color),
+    inset 0 0 0 4px rgba(8, 5, 11, 0.9),
+    inset 0 0 0 5px color-mix(in srgb, var(--rarity-color) 62%, transparent),
+    0 0 26px color-mix(in srgb, var(--rarity-color) 38%, transparent),
+    0 12px 30px rgba(0, 0, 0, 0.72);
+}
+.boon-card:active:not(:disabled) { transform: translateY(-1px) scale(0.99); }
+.boon-card.picking { opacity: 0.6; pointer-events: none; }
+.boon-card.picked {
+  opacity: 1;
+  filter: brightness(1.3);
+  transform: translateY(-4px) scale(1.01);
+}
+
+.boon-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.boon-card-badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.boon-rarity-tag {
+  font-family: var(--display);
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: var(--rarity-color);
+  padding: 1px 6px;
+  border: 1px solid color-mix(in srgb, var(--rarity-color) 50%, transparent);
+  background: color-mix(in srgb, var(--rarity-color) 12%, rgba(0, 0, 0, 0.45));
+}
+.boon-cursed-badge {
+  font-family: var(--display);
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: #ffd5da;
+  padding: 1px 7px;
+  border: 1px solid #ff4c60;
+  background: rgba(180, 18, 36, 0.52);
+  text-shadow: 0 0 6px rgba(255, 76, 96, 0.6);
+}
+.boon-hotkey {
+  flex: none;
+  min-width: 24px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--gold);
+  color: #09060c;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 0 calc(100% - 4px), 0 4px);
+}
+
+.boon-name-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.boon-name {
+  font-family: var(--display);
+  font-size: 19px;
+  letter-spacing: 2px;
+  color: var(--rarity-color);
+  text-shadow: 0 0 12px color-mix(in srgb, var(--rarity-color) 35%, transparent), 0 1px 0 #000;
+}
+.boon-card[data-rarity="common"] .boon-name { color: #fbe9c0; }
+
+.boon-stack-preview {
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.boon-stack-preview.upgrade {
+  color: var(--gold);
+  font-weight: 600;
+}
+
+.boon-synergy-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px;
+  border: 1px solid color-mix(in srgb, var(--tag-color, var(--gold)) 40%, transparent);
+  background: var(--tag-bg, rgba(232, 182, 90, 0.08));
+}
+.boon-synergy-box.trigger {
+  border-color: var(--gold);
+  background: linear-gradient(90deg, rgba(232, 182, 90, 0.24), color-mix(in srgb, var(--tag-color, var(--gold)) 16%, rgba(9, 6, 12, 0.85)));
+  box-shadow: 0 0 14px rgba(232, 182, 90, 0.26);
+}
+.boon-synergy-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.boon-tag-glyph {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--display);
+  font-size: 12px;
+  font-weight: 700;
+  color: #09060c;
+  background: var(--tag-color, var(--gold));
+  clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 0 calc(100% - 4px), 0 4px);
+}
+.boon-synergy-text {
+  color: var(--text);
+  line-height: 1.35;
+}
+.boon-synergy-box.trigger .boon-synergy-text {
+  color: #ffe38e;
+  font-weight: 700;
+}
+.boon-synergy-desc {
+  font-size: 11px;
+  color: #f5d88b;
+  line-height: 1.4;
+  padding-left: 26px;
+}
+
+.boon-desc {
+  flex: 1;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text);
+}
+
+.boon-stats-hint {
+  padding: 6px 9px;
+  border: 1px solid rgba(224, 178, 90, 0.28);
+  background: rgba(0, 0, 0, 0.42);
+  color: #ffd98a;
+  font-size: 12px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+.boon-card.cursed .boon-stats-hint {
+  border-color: rgba(255, 76, 96, 0.42);
+  color: #ffb8c0;
+}
+
+.boon-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(224, 178, 90, 0.2);
+}
+.boon-foot-tip {
+  font-size: 12px;
+  color: var(--muted);
+}
+.boon-foot-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* ---------- 2. 左侧活跃祝福与羁绊 HUD 条（挂在 #panel-self 正下方） ---------- */
+.boon-hud {
+  position: absolute;
+  left: 12px;
+  top: 320px;
+  width: min(300px, calc(100vw - 24px));
+  max-height: 168px;
+  overflow-y: auto;
+  pointer-events: auto;
+  padding: 8px 10px;
+  background: var(--panel);
+  border: 1px solid rgba(224, 178, 90, 0.48);
+  border-radius: 0;
+  box-shadow:
+    inset 0 0 0 2px rgba(9, 6, 12, 0.88),
+    inset 0 0 0 3px rgba(224, 178, 90, 0.2),
+    0 8px 24px rgba(0, 0, 0, 0.55);
+  clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.boon-hud.hidden { display: none; }
+
+.boon-hud-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: var(--display);
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: var(--gold);
+  border-bottom: 1px solid rgba(224, 178, 90, 0.18);
+  padding-bottom: 3px;
+}
+.boon-hud-count {
+  color: var(--muted);
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.5px;
+}
+
+.boon-synergy-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.boon-synergy-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border: 1px solid color-mix(in srgb, var(--tag-color, var(--gold)) 36%, transparent);
+  background: rgba(10, 7, 14, 0.82);
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  font-family: var(--font);
+}
+.boon-synergy-pill:hover {
+  border-color: var(--tag-color, var(--gold));
+  color: var(--text);
+}
+.boon-synergy-pill .pill-dot {
+  width: 7px;
+  height: 7px;
+  background: var(--tag-color, var(--gold));
+  opacity: 0.7;
+  transform: rotate(45deg);
+}
+.boon-synergy-pill.lit-2 {
+  border-color: var(--gold);
+  background: linear-gradient(180deg, rgba(232, 182, 90, 0.24), rgba(140, 92, 22, 0.12));
+  color: #ffe7a3;
+  box-shadow: 0 0 8px rgba(232, 182, 90, 0.24);
+}
+.boon-synergy-pill.lit-2 .pill-dot { opacity: 1; }
+.boon-synergy-pill.lit-4 {
+  border-color: #ffe184;
+  background: linear-gradient(180deg, rgba(255, 215, 110, 0.36), rgba(185, 120, 26, 0.22));
+  color: #fff6d6;
+  font-weight: 700;
+  box-shadow: 0 0 12px rgba(255, 213, 74, 0.4);
+}
+.boon-synergy-pill.lit-4 .pill-dot { opacity: 1; box-shadow: 0 0 6px var(--tag-color); }
+
+.boon-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.boon-chip {
+  --rarity: #d8d0c0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border: 1px solid color-mix(in srgb, var(--rarity) 70%, transparent);
+  background: color-mix(in srgb, var(--rarity) 12%, rgba(9, 6, 12, 0.92));
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 11px;
+  cursor: pointer;
+  max-width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.boon-chip:hover { filter: brightness(1.22); border-color: var(--rarity); }
+.boon-chip.cursed {
+  --rarity: #ff4c60;
+  background: rgba(120, 14, 28, 0.38);
+}
+.boon-chip-glyph {
+  font-family: var(--display);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--tag-color, var(--gold));
+}
+.boon-chip-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 96px;
+}
+.boon-chip-stack {
+  color: var(--gold);
+  font-weight: 700;
+  font-size: 10px;
+}
+
+/* 祝福 / 羁绊浮层提示 (z-index: 30) */
+.boon-tip {
+  position: fixed;
+  z-index: 30;
+  width: max-content;
+  max-width: min(290px, calc(100vw - 16px));
+  padding: 10px 12px;
+  background: rgba(9, 6, 12, 0.97);
+  border: 1px solid var(--tip-border, var(--gold));
+  box-shadow:
+    inset 0 0 0 2px rgba(9, 6, 12, 0.9),
+    inset 0 0 0 3px color-mix(in srgb, var(--tip-border, var(--gold)) 28%, transparent),
+    0 10px 28px rgba(0, 0, 0, 0.72);
+  pointer-events: none;
+  font-size: 12px;
+  line-height: 1.5;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.boon-tip.hidden { display: none; }
+.boon-tip-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: var(--display);
+  font-size: 15px;
+  letter-spacing: 1px;
+  color: var(--tip-border, #fbe9c0);
+}
+.boon-tip-meta {
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.boon-tip-desc { color: var(--text); }
+.boon-tip-stats {
+  color: #ffd98a;
+  font-size: 11px;
+  padding: 3px 6px;
+  background: rgba(232, 182, 90, 0.09);
+  border-left: 2px solid var(--gold);
+}
+.boon-tip-syn {
+  margin-top: 2px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(224, 178, 90, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11px;
+}
+.boon-tip-syn-head {
+  color: var(--gold);
+  font-weight: 600;
+}
+.boon-tip-syn-tier {
+  color: var(--muted);
+}
+.boon-tip-syn-tier.active {
+  color: #ffe38e;
+  font-weight: 600;
+}
+
+/* ---------- 3. 副本顶部进度与撤退条 (ui/level.ts) ---------- */
+.dungeon-bar {
+  position: absolute;
+  top: 46px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 12px 5px 14px;
+  background: rgba(9, 6, 12, 0.88);
+  border: 1px solid rgba(224, 178, 90, 0.52);
+  box-shadow:
+    inset 0 0 0 2px rgba(9, 6, 12, 0.9),
+    inset 0 0 0 3px rgba(224, 178, 90, 0.18),
+    0 6px 20px rgba(0, 0, 0, 0.55);
+  clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
+  pointer-events: auto;
+  white-space: nowrap;
+  max-width: calc(100vw - 24px);
+  z-index: 6;
+  font-variant-numeric: tabular-nums;
+}
+.dungeon-bar.hidden { display: none; }
+
+.dungeon-tier {
+  padding: 1px 7px;
+  border: 1px solid color-mix(in srgb, var(--tier-color, #d8d0c0) 65%, transparent);
+  background: color-mix(in srgb, var(--tier-color, #d8d0c0) 14%, rgba(0, 0, 0, 0.4));
+  color: var(--tier-color, #d8d0c0);
+  font-family: var(--display);
+  font-size: 11px;
+  letter-spacing: 1px;
+}
+
+.dungeon-timer {
+  font-size: 12px;
+  font-weight: 600;
+  color: #fbe9c0;
+  letter-spacing: 0.5px;
+  min-width: 3.4em;
+  text-align: center;
+}
+
+.dungeon-sep {
+  width: 1px;
+  height: 14px;
+  background: rgba(224, 178, 90, 0.25);
+  flex: none;
+}
+
+.dungeon-rooms {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.dungeon-room-dot {
+  position: relative;
+  width: 9px;
+  height: 9px;
+  border: 1px solid rgba(224, 178, 90, 0.45);
+  background: rgba(9, 6, 12, 0.9);
+  transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+.dungeon-room-dot.clear {
+  border-color: var(--gold);
+  background: var(--gold);
+  box-shadow: 0 0 6px rgba(232, 182, 90, 0.45);
+}
+.dungeon-room-dot.current {
+  border-color: #fff2c6;
+  background: #ff6b57;
+  transform: scale(1.25);
+  box-shadow: 0 0 9px rgba(255, 107, 87, 0.75);
+  animation: rl-pulse 1.3s ease-in-out infinite;
+}
+.dungeon-room-dot.current.clear {
+  background: #7cff9b;
+  box-shadow: 0 0 9px rgba(124, 255, 155, 0.7);
+}
+.dungeon-room-dot.skipped {
+  opacity: 0.24;
+  border-style: dashed;
+}
+.dungeon-room-dot.boss {
+  width: auto;
+  height: auto;
+  border: 0;
+  background: none;
+  font-size: 13px;
+  line-height: 1;
+  color: #ff6b57;
+  text-shadow: 0 0 8px rgba(255, 70, 50, 0.55);
+}
+.dungeon-room-dot.boss.clear {
+  background: none;
+  box-shadow: none;
+  color: var(--gold);
+  text-shadow: 0 0 8px rgba(232, 182, 90, 0.7);
+}
+.dungeon-room-dot.boss.current {
+  background: none;
+  color: #ff473a;
+  text-shadow: 0 0 12px rgba(255, 70, 50, 0.9);
+}
+.dungeon-room-dot.secret {
+  width: 8px;
+  height: 8px;
+  transform: rotate(45deg);
+  border-color: #c77dff;
+  background: #c77dff;
+  box-shadow: 0 0 7px rgba(199, 125, 255, 0.65);
+}
+
+.dungeon-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.dungeon-stat.keys.has-keys { color: #ffe08a; }
+.dungeon-stat.shards { color: var(--gold); font-weight: 600; }
+
+.dungeon-exit-btn {
+  padding: 3px 10px;
+  border: 1px solid rgba(239, 83, 80, 0.62);
+  background: rgba(120, 22, 26, 0.42);
+  color: #ffd8d4;
+  font-family: var(--display);
+  font-size: 12px;
+  letter-spacing: 1px;
+  cursor: pointer;
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.dungeon-exit-btn:hover {
+  border-color: #ff7a6a;
+  background: rgba(185, 34, 40, 0.62);
+  color: #fff;
+}
+.dungeon-exit-btn.victory {
+  border-color: var(--gold);
+  background: linear-gradient(180deg, rgba(232, 182, 90, 0.42), rgba(160, 104, 28, 0.28));
+  color: #fff5d4;
+  box-shadow: 0 0 12px rgba(232, 182, 90, 0.35);
+}
+.dungeon-exit-btn.victory:hover {
+  background: linear-gradient(180deg, rgba(255, 210, 110, 0.56), rgba(185, 122, 34, 0.4));
+  color: #fff;
+}
+
+/* 副本内为顶部副本栏让出纵向空间，避免与房间波次、目标血条、提示条重叠 */
+#hud.in-dungeon .level-progress { top: 86px; }
+#hud.in-dungeon .target { top: 118px; }
+#hud.in-dungeon .toast { top: 124px; }
+
+/* 副本中隐藏场景牌子多余的下拉箭头并取消手型光标 */
+.scene-badge.dungeon { cursor: default; }
+.scene-badge.dungeon::after { display: none; }
+.scene-badge.dungeon:hover { color: #fbe9c0; border-color: rgba(224, 178, 90, 0.5); }
+.scene-badge.town { border-color: rgba(232, 182, 90, 0.72); }
+
+/* ---------- 4. 副本结算弹窗 (z-index: 25) ---------- */
+.settlement-modal { z-index: 25; }
+
+.settlement-panel {
+  width: min(560px, 100%);
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  padding: 22px 24px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.settlement-panel.victory {
+  border-color: var(--gold);
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(232, 182, 90, 0.2), transparent 55%),
+    var(--panel);
+}
+.settlement-panel.retreat {
+  border-color: rgba(196, 178, 152, 0.55);
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(196, 102, 74, 0.16), transparent 55%),
+    var(--panel);
+}
+
+.settlement-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(224, 178, 90, 0.24);
+}
+.settlement-crest {
+  font-size: 28px;
+  line-height: 1;
+  color: var(--gold);
+  text-shadow: 0 0 18px rgba(232, 182, 90, 0.65);
+}
+.settlement-panel.retreat .settlement-crest {
+  color: #d4b89c;
+  text-shadow: 0 0 14px rgba(220, 128, 92, 0.5);
+}
+.settlement-title {
+  font-family: var(--display);
+  font-size: 28px;
+  letter-spacing: 6px;
+  color: #fbe9c0;
+  text-shadow: 0 2px 0 #000, 0 0 20px rgba(232, 182, 90, 0.48);
+}
+.settlement-panel.retreat .settlement-title {
+  color: #e4d8c4;
+  text-shadow: 0 2px 0 #000, 0 0 14px rgba(200, 120, 90, 0.36);
+}
+.settlement-meta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.settlement-scene {
+  font-family: var(--display);
+  color: #fbe9c0;
+  letter-spacing: 1.5px;
+}
+.settlement-badges {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+.settlement-badge {
+  padding: 2px 10px;
+  font-family: var(--display);
+  font-size: 12px;
+  letter-spacing: 1.5px;
+  border: 1px solid var(--gold);
+  background: linear-gradient(180deg, rgba(232, 182, 90, 0.34), rgba(145, 92, 22, 0.2));
+  color: #fff3c8;
+  box-shadow: 0 0 10px rgba(232, 182, 90, 0.26);
+}
+.settlement-badge.record {
+  border-color: #78d5ff;
+  background: linear-gradient(180deg, rgba(120, 213, 255, 0.28), rgba(45, 110, 160, 0.2));
+  color: #d8f4ff;
+  box-shadow: 0 0 10px rgba(120, 213, 255, 0.26);
+}
+
+.settlement-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.settlement-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 10px 8px;
+  border: 1px solid rgba(224, 178, 90, 0.22);
+  background: rgba(0, 0, 0, 0.36);
+  text-align: center;
+}
+.settlement-stat-label {
+  font-size: 11px;
+  color: var(--muted);
+  letter-spacing: 1px;
+}
+.settlement-stat-val {
+  font-family: var(--display);
+  font-size: 18px;
+  font-weight: 700;
+  color: #fbe9c0;
+  font-variant-numeric: tabular-nums;
+}
+.settlement-stat.highlight {
+  border-color: rgba(232, 182, 90, 0.52);
+  background: rgba(232, 182, 90, 0.1);
+}
+.settlement-stat.highlight .settlement-stat-val { color: #ffe07c; }
+.settlement-stat.flawless .settlement-stat-val { color: var(--good); }
+
+.settlement-boons-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid rgba(224, 178, 90, 0.2);
+  background: rgba(0, 0, 0, 0.32);
+}
+.settlement-boons-title {
+  font-family: var(--display);
+  font-size: 12px;
+  letter-spacing: 2px;
+  color: var(--gold);
+}
+.settlement-boons-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.settlement-boons-empty {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.settlement-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 6px;
+}
+
+/* ---------- 5. 撤退确认对话框 (z-index: 24) ---------- */
+.retreat-modal { z-index: 24; }
+
+.retreat-panel {
+  width: min(440px, 100%);
+  padding: 20px 22px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.retreat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid rgba(224, 178, 90, 0.24);
+  padding-bottom: 8px;
+}
+.retreat-title {
+  font-family: var(--display);
+  font-size: 19px;
+  letter-spacing: 3px;
+  color: #fbe9c0;
+}
+.retreat-body {
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--text);
+}
+.retreat-summary-pill {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border: 1px solid rgba(224, 178, 90, 0.26);
+  background: rgba(0, 0, 0, 0.38);
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.retreat-summary-pill b { color: var(--gold); }
+.retreat-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+/* ---------- 6. 死亡遮罩操作行 (ui/hud.ts) ---------- */
+.death-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  pointer-events: none;
+}
+.death-retreat {
+  border-color: rgba(239, 83, 80, 0.85);
+  background: rgba(92, 16, 20, 0.88);
+  color: #ffd8d4;
+}
+.death-retreat:hover {
+  border-color: #ff7a6a;
+  background: rgba(145, 24, 30, 0.92);
+  color: #fff;
+}
+
+/* ---------- 7. 设置面板返回主城按钮 (ui/settings.ts) ---------- */
+.settings-return-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(224, 178, 90, 0.24);
+}
+.settings-return-wrap.hidden { display: none; }
+.settings-return-btn {
+  width: 100%;
+  padding: 8px 14px;
+  border: 1px solid var(--gold);
+  background: linear-gradient(180deg, rgba(232, 182, 90, 0.26), rgba(140, 88, 24, 0.14));
+  color: #fbe9c0;
+  font-family: var(--display);
+  font-size: 14px;
+  letter-spacing: 2px;
+  cursor: pointer;
+  clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px);
+}
+.settings-return-btn:hover {
+  background: linear-gradient(180deg, rgba(232, 182, 90, 0.42), rgba(160, 102, 28, 0.24));
+  color: #fff;
+}
+.settings-return-hint {
+  font-size: 11px;
+  color: var(--muted);
+  text-align: center;
+}
+
+/* ---------- 8. 背包装备分解控件 (ui/bag.ts) ---------- */
+/* 紧凑化背包纵向间距，确保 720p 视口下完整显示底部提示行不裁切 */
+#bag .bag-panel {
+  padding: 12px 16px;
+  gap: 7px;
+}
+#bag .bag-stats { padding: 4px 0; }
+#bag .bag-grid { gap: 4px; }
+#bag .bag-tip-line { font-size: 11px; line-height: 1.35; }
+
+.bag-sub {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.bag-sub-right {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.bag-salvage-btn {
+  padding: 1px 7px;
+  border: 1px solid rgba(224, 178, 90, 0.45);
+  background: rgba(232, 182, 90, 0.1);
+  color: #fbe9c0;
+  font-family: var(--font);
+  font-size: 11px;
+  line-height: 1.35;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+.bag-salvage-btn:hover:not(:disabled) {
+  border-color: var(--gold);
+  background: rgba(232, 182, 90, 0.24);
+  color: #fff;
+}
+.bag-salvage-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.bag-salvage-btn.active {
+  border-color: #ff6b6b;
+  background: rgba(210, 48, 52, 0.38);
+  color: #fff;
+  box-shadow: 0 0 10px rgba(239, 83, 80, 0.32);
+}
+
+.bag-grid.salvage-mode .bag-cell.bag-item {
+  border-color: #ff7a5a;
+  box-shadow: inset 0 0 12px rgba(255, 112, 74, 0.38);
+}
+.bag-grid.salvage-mode .bag-cell.bag-item:hover {
+  border-color: var(--gold);
+  filter: brightness(1.3);
+}
+
+.tip-salvage {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px dashed rgba(224, 178, 90, 0.25);
+  color: var(--gold);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 关键帧动画 ---------- */
+@keyframes rl-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes rl-panel-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes boon-card-in {
+  from { opacity: 0; transform: translateY(18px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes rl-pulse {
+  0%, 100% { box-shadow: 0 0 6px rgba(255, 107, 87, 0.65); }
+  50% { box-shadow: 0 0 14px rgba(255, 190, 120, 0.95); }
+}
+
+/* ---------- 减少动态效果 ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .rl-modal,
+  .rl-panel,
+  .boon-card,
+  .dungeon-room-dot.current {
+    animation: none !important;
+  }
+  .rl-btn,
+  .boon-card,
+  .dungeon-room-dot,
+  .dungeon-exit-btn {
+    transition: none !important;
+  }
+  .boon-card:hover:not(:disabled) {
+    transform: none;
+  }
+}
+
+/* ---------- 移动端适配 ---------- */
+@media (max-width: 700px) {
+  .rl-modal { padding: 10px 8px; }
+  .boon-panel { padding: 14px 12px; gap: 10px; max-height: calc(100vh - 16px); }
+  .boon-title { font-size: 19px; letter-spacing: 2px; }
+  .boon-cards { grid-template-columns: 1fr; gap: 9px; }
+  .boon-card { padding: 11px 12px; gap: 6px; }
+  .boon-name { font-size: 16px; }
+  .boon-foot { justify-content: center; }
+  .boon-foot-tip { display: none; }
+
+  .boon-hud {
+    max-height: 104px;
+    padding: 6px 8px;
+  }
+
+  .dungeon-bar {
+    top: 44px;
+    gap: 5px;
+    padding: 3px 8px;
+    flex-wrap: nowrap;
+    justify-content: center;
+    max-width: calc(100vw - 12px);
+  }
+  .dungeon-sep { display: none; }
+  .dungeon-tier { padding: 1px 5px; font-size: 10px; letter-spacing: 0.5px; }
+  .dungeon-timer { font-size: 11px; min-width: 2.9em; }
+  .dungeon-rooms { gap: 3px; }
+  .dungeon-room-dot { width: 6px; height: 6px; }
+  .dungeon-room-dot.boss { font-size: 11px; }
+  .dungeon-room-dot.secret { width: 6px; height: 6px; }
+  .dungeon-stat { font-size: 11px; gap: 2px; }
+  .dungeon-exit-btn { padding: 2px 6px; font-size: 10px; letter-spacing: 0.5px; }
+
+  #hud.in-dungeon .level-progress { top: 76px; font-size: 11px; padding: 2px 10px; }
+  #hud.in-dungeon .target { top: 104px; }
+  #hud.in-dungeon .toast { top: 158px; }
+
+  .settlement-panel { padding: 16px 14px; gap: 12px; }
+  .settlement-title { font-size: 22px; letter-spacing: 4px; }
+  .settlement-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .settlement-stat-val { font-size: 16px; }
+  .settlement-actions .rl-btn { flex: 1 1 auto; }
+
+  .retreat-panel { padding: 16px 14px; }
+  .retreat-actions { justify-content: stretch; }
+  .retreat-actions .rl-btn { flex: 1 1 auto; }
+}

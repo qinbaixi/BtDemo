@@ -39,6 +39,7 @@ import (
 	"github.com/qinbaixi/BtDemo/internal/game/nav"
 	"github.com/qinbaixi/BtDemo/internal/game/pet"
 	"github.com/qinbaixi/BtDemo/internal/game/portal"
+	"github.com/qinbaixi/BtDemo/internal/game/roguelike"
 	"github.com/qinbaixi/BtDemo/internal/game/session"
 	"github.com/qinbaixi/BtDemo/internal/game/spawn"
 	"github.com/qinbaixi/BtDemo/internal/game/zone"
@@ -55,20 +56,21 @@ type Scene struct {
 	Template *config.Scene // 场景模板（地图、刷怪……）
 	Line     int           // 第几线，从 1 开始
 
-	State    *core.State
-	Grid     *aoi.Grid
-	Nav      *nav.Map
-	Attr     *attr.System
-	Move     *move.System
-	Items    *item.System
-	Combat   *combat.System
-	AI       *ai.System
-	Spawn    *spawn.System
-	Pet      *pet.System
-	Zone     *zone.System
-	Sessions *session.System
-	Portals  *portal.System
-	Level    *level.System
+	State     *core.State
+	Grid      *aoi.Grid
+	Nav       *nav.Map
+	Attr      *attr.System
+	Move      *move.System
+	Items     *item.System
+	Combat    *combat.System
+	AI        *ai.System
+	Spawn     *spawn.System
+	Pet       *pet.System
+	Zone      *zone.System
+	Sessions  *session.System
+	Portals   *portal.System
+	Roguelike *roguelike.System
+	Level     *level.System
 
 	manager  *Manager // 单独运行的场景（测试）为 nil
 	commands commandQueue
@@ -103,14 +105,16 @@ func NewWorld(cfg *config.Config, seed int64) (*World, error) {
 // newWorld 与 NewWorld 相同，但直接传入障碍物。
 func newWorld(cfg *config.Config, seed int64, obstacles []nav.Shape) (*World, error) {
 	template := cfg.Single().Scenes.DefaultScene()
-	return newScene(core.NewState(cfg, seed), template, 1, obstacles, nil)
+	return newScene(core.NewState(cfg, seed), template, 1, 0, obstacles, nil)
 }
 
 // newScene 在 state 上构建一个场景的所有系统，加载并校验行为树，并生成配置好的怪物和 NPC。
+// tier 是副本难度档位（非副本场景为 0）。
 func newScene(
 	state *core.State,
 	template *config.Scene,
 	line int,
+	tier int,
 	obstacles []nav.Shape,
 	manager *Manager,
 ) (*Scene, error) {
@@ -153,6 +157,7 @@ func newScene(
 		scene.Pet,
 	)
 	scene.Portals = portal.New(scene.State)
+	scene.Roguelike = roguelike.New(scene.State, template)
 	scene.Level = level.New(
 		scene.State,
 		scene.Nav,
@@ -160,8 +165,10 @@ func newScene(
 		scene.Spawn,
 		scene.Combat,
 		scene.Items,
+		scene.Roguelike,
 		template,
 		firstGate,
+		tier,
 	)
 	scene.AI.SetSummon(scene.Level.Summon)
 	scene.AI.SetReassemble(scene.Level.Reassemble)

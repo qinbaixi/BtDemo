@@ -442,6 +442,13 @@ type ClientMsg struct {
 	//	*ClientMsg_Hello
 	//	*ClientMsg_Lines
 	//	*ClientMsg_SwitchLine
+	//	*ClientMsg_InteractPortal
+	//	*ClientMsg_EnterDungeon
+	//	*ClientMsg_ReturnTown
+	//	*ClientMsg_PickBoon
+	//	*ClientMsg_RerollBoon
+	//	*ClientMsg_BuyTalent
+	//	*ClientMsg_SalvageItem
 	Msg           isClientMsg_Msg `protobuf_oneof:"msg"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -601,6 +608,69 @@ func (x *ClientMsg) GetSwitchLine() *SwitchLine {
 	return nil
 }
 
+func (x *ClientMsg) GetInteractPortal() *InteractPortal {
+	if x != nil {
+		if x, ok := x.Msg.(*ClientMsg_InteractPortal); ok {
+			return x.InteractPortal
+		}
+	}
+	return nil
+}
+
+func (x *ClientMsg) GetEnterDungeon() *EnterDungeon {
+	if x != nil {
+		if x, ok := x.Msg.(*ClientMsg_EnterDungeon); ok {
+			return x.EnterDungeon
+		}
+	}
+	return nil
+}
+
+func (x *ClientMsg) GetReturnTown() *ReturnTown {
+	if x != nil {
+		if x, ok := x.Msg.(*ClientMsg_ReturnTown); ok {
+			return x.ReturnTown
+		}
+	}
+	return nil
+}
+
+func (x *ClientMsg) GetPickBoon() *PickBoon {
+	if x != nil {
+		if x, ok := x.Msg.(*ClientMsg_PickBoon); ok {
+			return x.PickBoon
+		}
+	}
+	return nil
+}
+
+func (x *ClientMsg) GetRerollBoon() *RerollBoon {
+	if x != nil {
+		if x, ok := x.Msg.(*ClientMsg_RerollBoon); ok {
+			return x.RerollBoon
+		}
+	}
+	return nil
+}
+
+func (x *ClientMsg) GetBuyTalent() *BuyTalent {
+	if x != nil {
+		if x, ok := x.Msg.(*ClientMsg_BuyTalent); ok {
+			return x.BuyTalent
+		}
+	}
+	return nil
+}
+
+func (x *ClientMsg) GetSalvageItem() *SalvageItem {
+	if x != nil {
+		if x, ok := x.Msg.(*ClientMsg_SalvageItem); ok {
+			return x.SalvageItem
+		}
+	}
+	return nil
+}
+
 type isClientMsg_Msg interface {
 	isClientMsg_Msg()
 }
@@ -657,6 +727,34 @@ type ClientMsg_SwitchLine struct {
 	SwitchLine *SwitchLine `protobuf:"bytes,13,opt,name=switch_line,json=switchLine,oneof"`
 }
 
+type ClientMsg_InteractPortal struct {
+	InteractPortal *InteractPortal `protobuf:"bytes,14,opt,name=interact_portal,json=interactPortal,oneof"`
+}
+
+type ClientMsg_EnterDungeon struct {
+	EnterDungeon *EnterDungeon `protobuf:"bytes,15,opt,name=enter_dungeon,json=enterDungeon,oneof"`
+}
+
+type ClientMsg_ReturnTown struct {
+	ReturnTown *ReturnTown `protobuf:"bytes,16,opt,name=return_town,json=returnTown,oneof"`
+}
+
+type ClientMsg_PickBoon struct {
+	PickBoon *PickBoon `protobuf:"bytes,17,opt,name=pick_boon,json=pickBoon,oneof"`
+}
+
+type ClientMsg_RerollBoon struct {
+	RerollBoon *RerollBoon `protobuf:"bytes,18,opt,name=reroll_boon,json=rerollBoon,oneof"`
+}
+
+type ClientMsg_BuyTalent struct {
+	BuyTalent *BuyTalent `protobuf:"bytes,19,opt,name=buy_talent,json=buyTalent,oneof"`
+}
+
+type ClientMsg_SalvageItem struct {
+	SalvageItem *SalvageItem `protobuf:"bytes,20,opt,name=salvage_item,json=salvageItem,oneof"`
+}
+
 func (*ClientMsg_Move) isClientMsg_Msg() {}
 
 func (*ClientMsg_Target) isClientMsg_Msg() {}
@@ -683,6 +781,346 @@ func (*ClientMsg_Lines) isClientMsg_Msg() {}
 
 func (*ClientMsg_SwitchLine) isClientMsg_Msg() {}
 
+func (*ClientMsg_InteractPortal) isClientMsg_Msg() {}
+
+func (*ClientMsg_EnterDungeon) isClientMsg_Msg() {}
+
+func (*ClientMsg_ReturnTown) isClientMsg_Msg() {}
+
+func (*ClientMsg_PickBoon) isClientMsg_Msg() {}
+
+func (*ClientMsg_RerollBoon) isClientMsg_Msg() {}
+
+func (*ClientMsg_BuyTalent) isClientMsg_Msg() {}
+
+func (*ClientMsg_SalvageItem) isClientMsg_Msg() {}
+
+// InteractPortal confirms travelling through a nearby portal (required for dungeon portals,
+// optional instant shortcut for field/exit portals).
+type InteractPortal struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	To            *string                `protobuf:"bytes,1,opt,name=to" json:"to,omitempty"` // target SceneInfo.id
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *InteractPortal) Reset() {
+	*x = InteractPortal{}
+	mi := &file_btdemo_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InteractPortal) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InteractPortal) ProtoMessage() {}
+
+func (x *InteractPortal) ProtoReflect() protoreflect.Message {
+	mi := &file_btdemo_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InteractPortal.ProtoReflect.Descriptor instead.
+func (*InteractPortal) Descriptor() ([]byte, []int) {
+	return file_btdemo_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *InteractPortal) GetTo() string {
+	if x != nil && x.To != nil {
+		return *x.To
+	}
+	return ""
+}
+
+// EnterDungeon launches a fresh solo dungeon instance (from a confirmed portal,
+// village expedition board, or retry).
+type EnterDungeon struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Scene         *string                `protobuf:"bytes,1,opt,name=scene" json:"scene,omitempty"` // dungeon SceneInfo.id
+	Tier          *int32                 `protobuf:"varint,2,opt,name=tier" json:"tier,omitempty"`  // difficulty tier (0 = normal, 1 = advanced, 2 = nightmare)
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EnterDungeon) Reset() {
+	*x = EnterDungeon{}
+	mi := &file_btdemo_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EnterDungeon) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EnterDungeon) ProtoMessage() {}
+
+func (x *EnterDungeon) ProtoReflect() protoreflect.Message {
+	mi := &file_btdemo_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EnterDungeon.ProtoReflect.Descriptor instead.
+func (*EnterDungeon) Descriptor() ([]byte, []int) {
+	return file_btdemo_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *EnterDungeon) GetScene() string {
+	if x != nil && x.Scene != nil {
+		return *x.Scene
+	}
+	return ""
+}
+
+func (x *EnterDungeon) GetTier() int32 {
+	if x != nil && x.Tier != nil {
+		return *x.Tier
+	}
+	return 0
+}
+
+// ReturnTown retreats from a dungeon (or recalls from open world) back to town;
+// retry = true starts a fresh run of the current dungeon instead.
+type ReturnTown struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Retry         *bool                  `protobuf:"varint,1,opt,name=retry" json:"retry,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReturnTown) Reset() {
+	*x = ReturnTown{}
+	mi := &file_btdemo_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReturnTown) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReturnTown) ProtoMessage() {}
+
+func (x *ReturnTown) ProtoReflect() protoreflect.Message {
+	mi := &file_btdemo_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReturnTown.ProtoReflect.Descriptor instead.
+func (*ReturnTown) Descriptor() ([]byte, []int) {
+	return file_btdemo_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *ReturnTown) GetRetry() bool {
+	if x != nil && x.Retry != nil {
+		return *x.Retry
+	}
+	return false
+}
+
+// PickBoon selects one boon from the active RunState.offer, or skips it for bonus shards.
+type PickBoon struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	BoonId        *string                `protobuf:"bytes,1,opt,name=boon_id,json=boonId" json:"boon_id,omitempty"`
+	Skip          *bool                  `protobuf:"varint,2,opt,name=skip" json:"skip,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PickBoon) Reset() {
+	*x = PickBoon{}
+	mi := &file_btdemo_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PickBoon) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PickBoon) ProtoMessage() {}
+
+func (x *PickBoon) ProtoReflect() protoreflect.Message {
+	mi := &file_btdemo_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PickBoon.ProtoReflect.Descriptor instead.
+func (*PickBoon) Descriptor() ([]byte, []int) {
+	return file_btdemo_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *PickBoon) GetBoonId() string {
+	if x != nil && x.BoonId != nil {
+		return *x.BoonId
+	}
+	return ""
+}
+
+func (x *PickBoon) GetSkip() bool {
+	if x != nil && x.Skip != nil {
+		return *x.Skip
+	}
+	return false
+}
+
+// RerollBoon spends one run reroll charge to draw fresh choices for the active offer.
+type RerollBoon struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RerollBoon) Reset() {
+	*x = RerollBoon{}
+	mi := &file_btdemo_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RerollBoon) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RerollBoon) ProtoMessage() {}
+
+func (x *RerollBoon) ProtoReflect() protoreflect.Message {
+	mi := &file_btdemo_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RerollBoon.ProtoReflect.Descriptor instead.
+func (*RerollBoon) Descriptor() ([]byte, []int) {
+	return file_btdemo_proto_rawDescGZIP(), []int{5}
+}
+
+// BuyTalent buys the next rank of a permanent town sanctuary talent.
+type BuyTalent struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	TalentId      *string                `protobuf:"bytes,1,opt,name=talent_id,json=talentId" json:"talent_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BuyTalent) Reset() {
+	*x = BuyTalent{}
+	mi := &file_btdemo_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BuyTalent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BuyTalent) ProtoMessage() {}
+
+func (x *BuyTalent) ProtoReflect() protoreflect.Message {
+	mi := &file_btdemo_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BuyTalent.ProtoReflect.Descriptor instead.
+func (*BuyTalent) Descriptor() ([]byte, []int) {
+	return file_btdemo_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *BuyTalent) GetTalentId() string {
+	if x != nil && x.TalentId != nil {
+		return *x.TalentId
+	}
+	return ""
+}
+
+// SalvageItem dismantles a bag item into soul shards.
+type SalvageItem struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Uid           *int32                 `protobuf:"varint,1,opt,name=uid" json:"uid,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SalvageItem) Reset() {
+	*x = SalvageItem{}
+	mi := &file_btdemo_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SalvageItem) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SalvageItem) ProtoMessage() {}
+
+func (x *SalvageItem) ProtoReflect() protoreflect.Message {
+	mi := &file_btdemo_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SalvageItem.ProtoReflect.Descriptor instead.
+func (*SalvageItem) Descriptor() ([]byte, []int) {
+	return file_btdemo_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *SalvageItem) GetUid() int32 {
+	if x != nil && x.Uid != nil {
+		return *x.Uid
+	}
+	return 0
+}
+
 // Lines asks for the lines (running copies) of the player's current scene;
 // answered with LineList.
 type Lines struct {
@@ -693,7 +1131,7 @@ type Lines struct {
 
 func (x *Lines) Reset() {
 	*x = Lines{}
-	mi := &file_btdemo_proto_msgTypes[1]
+	mi := &file_btdemo_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -705,7 +1143,7 @@ func (x *Lines) String() string {
 func (*Lines) ProtoMessage() {}
 
 func (x *Lines) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[1]
+	mi := &file_btdemo_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -718,7 +1156,7 @@ func (x *Lines) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Lines.ProtoReflect.Descriptor instead.
 func (*Lines) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{1}
+	return file_btdemo_proto_rawDescGZIP(), []int{8}
 }
 
 // SwitchLine moves the player to another line of the same scene. Allowed
@@ -733,7 +1171,7 @@ type SwitchLine struct {
 
 func (x *SwitchLine) Reset() {
 	*x = SwitchLine{}
-	mi := &file_btdemo_proto_msgTypes[2]
+	mi := &file_btdemo_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -745,7 +1183,7 @@ func (x *SwitchLine) String() string {
 func (*SwitchLine) ProtoMessage() {}
 
 func (x *SwitchLine) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[2]
+	mi := &file_btdemo_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -758,7 +1196,7 @@ func (x *SwitchLine) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SwitchLine.ProtoReflect.Descriptor instead.
 func (*SwitchLine) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{2}
+	return file_btdemo_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *SwitchLine) GetLine() int32 {
@@ -782,7 +1220,7 @@ type Hello struct {
 
 func (x *Hello) Reset() {
 	*x = Hello{}
-	mi := &file_btdemo_proto_msgTypes[3]
+	mi := &file_btdemo_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -794,7 +1232,7 @@ func (x *Hello) String() string {
 func (*Hello) ProtoMessage() {}
 
 func (x *Hello) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[3]
+	mi := &file_btdemo_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -807,7 +1245,7 @@ func (x *Hello) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Hello.ProtoReflect.Descriptor instead.
 func (*Hello) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{3}
+	return file_btdemo_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *Hello) GetToken() string {
@@ -828,7 +1266,7 @@ type SetPet struct {
 
 func (x *SetPet) Reset() {
 	*x = SetPet{}
-	mi := &file_btdemo_proto_msgTypes[4]
+	mi := &file_btdemo_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -840,7 +1278,7 @@ func (x *SetPet) String() string {
 func (*SetPet) ProtoMessage() {}
 
 func (x *SetPet) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[4]
+	mi := &file_btdemo_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -853,7 +1291,7 @@ func (x *SetPet) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetPet.ProtoReflect.Descriptor instead.
 func (*SetPet) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{4}
+	return file_btdemo_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *SetPet) GetPet() string {
@@ -874,7 +1312,7 @@ type Equip struct {
 
 func (x *Equip) Reset() {
 	*x = Equip{}
-	mi := &file_btdemo_proto_msgTypes[5]
+	mi := &file_btdemo_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -886,7 +1324,7 @@ func (x *Equip) String() string {
 func (*Equip) ProtoMessage() {}
 
 func (x *Equip) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[5]
+	mi := &file_btdemo_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -899,7 +1337,7 @@ func (x *Equip) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Equip.ProtoReflect.Descriptor instead.
 func (*Equip) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{5}
+	return file_btdemo_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *Equip) GetUid() int32 {
@@ -919,7 +1357,7 @@ type Unequip struct {
 
 func (x *Unequip) Reset() {
 	*x = Unequip{}
-	mi := &file_btdemo_proto_msgTypes[6]
+	mi := &file_btdemo_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -931,7 +1369,7 @@ func (x *Unequip) String() string {
 func (*Unequip) ProtoMessage() {}
 
 func (x *Unequip) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[6]
+	mi := &file_btdemo_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -944,7 +1382,7 @@ func (x *Unequip) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Unequip.ProtoReflect.Descriptor instead.
 func (*Unequip) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{6}
+	return file_btdemo_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *Unequip) GetSlot() string {
@@ -964,7 +1402,7 @@ type SetSkin struct {
 
 func (x *SetSkin) Reset() {
 	*x = SetSkin{}
-	mi := &file_btdemo_proto_msgTypes[7]
+	mi := &file_btdemo_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -976,7 +1414,7 @@ func (x *SetSkin) String() string {
 func (*SetSkin) ProtoMessage() {}
 
 func (x *SetSkin) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[7]
+	mi := &file_btdemo_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -989,7 +1427,7 @@ func (x *SetSkin) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSkin.ProtoReflect.Descriptor instead.
 func (*SetSkin) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{7}
+	return file_btdemo_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *SetSkin) GetSkin() string {
@@ -1014,7 +1452,7 @@ type Loadout struct {
 
 func (x *Loadout) Reset() {
 	*x = Loadout{}
-	mi := &file_btdemo_proto_msgTypes[8]
+	mi := &file_btdemo_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1026,7 +1464,7 @@ func (x *Loadout) String() string {
 func (*Loadout) ProtoMessage() {}
 
 func (x *Loadout) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[8]
+	mi := &file_btdemo_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1039,7 +1477,7 @@ func (x *Loadout) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Loadout.ProtoReflect.Descriptor instead.
 func (*Loadout) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{8}
+	return file_btdemo_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *Loadout) GetSkills() []string {
@@ -1068,7 +1506,7 @@ type Block struct {
 
 func (x *Block) Reset() {
 	*x = Block{}
-	mi := &file_btdemo_proto_msgTypes[9]
+	mi := &file_btdemo_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1080,7 +1518,7 @@ func (x *Block) String() string {
 func (*Block) ProtoMessage() {}
 
 func (x *Block) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[9]
+	mi := &file_btdemo_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1093,7 +1531,7 @@ func (x *Block) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Block.ProtoReflect.Descriptor instead.
 func (*Block) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{9}
+	return file_btdemo_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *Block) GetOn() bool {
@@ -1121,7 +1559,7 @@ type Move struct {
 
 func (x *Move) Reset() {
 	*x = Move{}
-	mi := &file_btdemo_proto_msgTypes[10]
+	mi := &file_btdemo_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1133,7 +1571,7 @@ func (x *Move) String() string {
 func (*Move) ProtoMessage() {}
 
 func (x *Move) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[10]
+	mi := &file_btdemo_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1146,7 +1584,7 @@ func (x *Move) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Move.ProtoReflect.Descriptor instead.
 func (*Move) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{10}
+	return file_btdemo_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *Move) GetDx() int32 {
@@ -1173,7 +1611,7 @@ type SetTarget struct {
 
 func (x *SetTarget) Reset() {
 	*x = SetTarget{}
-	mi := &file_btdemo_proto_msgTypes[11]
+	mi := &file_btdemo_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1185,7 +1623,7 @@ func (x *SetTarget) String() string {
 func (*SetTarget) ProtoMessage() {}
 
 func (x *SetTarget) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[11]
+	mi := &file_btdemo_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1198,7 +1636,7 @@ func (x *SetTarget) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetTarget.ProtoReflect.Descriptor instead.
 func (*SetTarget) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{11}
+	return file_btdemo_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *SetTarget) GetId() int32 {
@@ -1223,7 +1661,7 @@ type Cast struct {
 
 func (x *Cast) Reset() {
 	*x = Cast{}
-	mi := &file_btdemo_proto_msgTypes[12]
+	mi := &file_btdemo_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1235,7 +1673,7 @@ func (x *Cast) String() string {
 func (*Cast) ProtoMessage() {}
 
 func (x *Cast) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[12]
+	mi := &file_btdemo_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1248,7 +1686,7 @@ func (x *Cast) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Cast.ProtoReflect.Descriptor instead.
 func (*Cast) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{12}
+	return file_btdemo_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *Cast) GetSlot() int32 {
@@ -1290,7 +1728,7 @@ type Watch struct {
 
 func (x *Watch) Reset() {
 	*x = Watch{}
-	mi := &file_btdemo_proto_msgTypes[13]
+	mi := &file_btdemo_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1302,7 +1740,7 @@ func (x *Watch) String() string {
 func (*Watch) ProtoMessage() {}
 
 func (x *Watch) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[13]
+	mi := &file_btdemo_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1315,7 +1753,7 @@ func (x *Watch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Watch.ProtoReflect.Descriptor instead.
 func (*Watch) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{13}
+	return file_btdemo_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *Watch) GetId() int32 {
@@ -1339,7 +1777,7 @@ type Frame struct {
 
 func (x *Frame) Reset() {
 	*x = Frame{}
-	mi := &file_btdemo_proto_msgTypes[14]
+	mi := &file_btdemo_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1351,7 +1789,7 @@ func (x *Frame) String() string {
 func (*Frame) ProtoMessage() {}
 
 func (x *Frame) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[14]
+	mi := &file_btdemo_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1364,7 +1802,7 @@ func (x *Frame) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Frame.ProtoReflect.Descriptor instead.
 func (*Frame) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{14}
+	return file_btdemo_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *Frame) GetTime() int64 {
@@ -1400,6 +1838,9 @@ type ServerMsg struct {
 	//	*ServerMsg_Lines
 	//	*ServerMsg_Travel
 	//	*ServerMsg_Level
+	//	*ServerMsg_Run
+	//	*ServerMsg_Summary
+	//	*ServerMsg_Meta
 	Msg           isServerMsg_Msg `protobuf_oneof:"msg"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1407,7 +1848,7 @@ type ServerMsg struct {
 
 func (x *ServerMsg) Reset() {
 	*x = ServerMsg{}
-	mi := &file_btdemo_proto_msgTypes[15]
+	mi := &file_btdemo_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1419,7 +1860,7 @@ func (x *ServerMsg) String() string {
 func (*ServerMsg) ProtoMessage() {}
 
 func (x *ServerMsg) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[15]
+	mi := &file_btdemo_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1432,7 +1873,7 @@ func (x *ServerMsg) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ServerMsg.ProtoReflect.Descriptor instead.
 func (*ServerMsg) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{15}
+	return file_btdemo_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ServerMsg) GetMsg() isServerMsg_Msg {
@@ -1577,6 +2018,33 @@ func (x *ServerMsg) GetLevel() *LevelState {
 	return nil
 }
 
+func (x *ServerMsg) GetRun() *RunState {
+	if x != nil {
+		if x, ok := x.Msg.(*ServerMsg_Run); ok {
+			return x.Run
+		}
+	}
+	return nil
+}
+
+func (x *ServerMsg) GetSummary() *RunSummary {
+	if x != nil {
+		if x, ok := x.Msg.(*ServerMsg_Summary); ok {
+			return x.Summary
+		}
+	}
+	return nil
+}
+
+func (x *ServerMsg) GetMeta() *MetaState {
+	if x != nil {
+		if x, ok := x.Msg.(*ServerMsg_Meta); ok {
+			return x.Meta
+		}
+	}
+	return nil
+}
+
 type isServerMsg_Msg interface {
 	isServerMsg_Msg()
 }
@@ -1641,6 +2109,18 @@ type ServerMsg_Level struct {
 	Level *LevelState `protobuf:"bytes,16,opt,name=level,oneof"` // dungeon progress changed (whole state); also sent after Welcome in a dungeon
 }
 
+type ServerMsg_Run struct {
+	Run *RunState `protobuf:"bytes,17,opt,name=run,oneof"` // active roguelike run state (boons, pending offer, synergies, rerolls)
+}
+
+type ServerMsg_Summary struct {
+	Summary *RunSummary `protobuf:"bytes,18,opt,name=summary,oneof"` // dungeon run settlement (victory or retreat)
+}
+
+type ServerMsg_Meta struct {
+	Meta *MetaState `protobuf:"bytes,19,opt,name=meta,oneof"` // persistent session meta state (shards, sanctuary talents, dungeon records)
+}
+
 func (*ServerMsg_Welcome) isServerMsg_Msg() {}
 
 func (*ServerMsg_Enter) isServerMsg_Msg() {}
@@ -1671,6 +2151,12 @@ func (*ServerMsg_Travel) isServerMsg_Msg() {}
 
 func (*ServerMsg_Level) isServerMsg_Msg() {}
 
+func (*ServerMsg_Run) isServerMsg_Msg() {}
+
+func (*ServerMsg_Summary) isServerMsg_Msg() {}
+
+func (*ServerMsg_Meta) isServerMsg_Msg() {}
+
 // LineList is every line of the player's current scene.
 type LineList struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -1683,7 +2169,7 @@ type LineList struct {
 
 func (x *LineList) Reset() {
 	*x = LineList{}
-	mi := &file_btdemo_proto_msgTypes[16]
+	mi := &file_btdemo_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1695,7 +2181,7 @@ func (x *LineList) String() string {
 func (*LineList) ProtoMessage() {}
 
 func (x *LineList) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[16]
+	mi := &file_btdemo_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1708,7 +2194,7 @@ func (x *LineList) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LineList.ProtoReflect.Descriptor instead.
 func (*LineList) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{16}
+	return file_btdemo_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *LineList) GetScene() string {
@@ -1744,7 +2230,7 @@ type LineInfo struct {
 
 func (x *LineInfo) Reset() {
 	*x = LineInfo{}
-	mi := &file_btdemo_proto_msgTypes[17]
+	mi := &file_btdemo_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1756,7 +2242,7 @@ func (x *LineInfo) String() string {
 func (*LineInfo) ProtoMessage() {}
 
 func (x *LineInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[17]
+	mi := &file_btdemo_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1769,7 +2255,7 @@ func (x *LineInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LineInfo.ProtoReflect.Descriptor instead.
 func (*LineInfo) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{17}
+	return file_btdemo_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *LineInfo) GetLine() int32 {
@@ -1804,14 +2290,18 @@ func (x *LineInfo) GetHard() int32 {
 // next Welcome (resumed, with the new SceneInfo).
 type Travel struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Scene         *string                `protobuf:"bytes,1,req,name=scene" json:"scene,omitempty"` // name of the scene being entered (SceneInfo.name)
+	Scene         *string                `protobuf:"bytes,1,req,name=scene" json:"scene,omitempty"`                    // name of the scene being entered (SceneInfo.name)
+	SceneId       *string                `protobuf:"bytes,2,opt,name=scene_id,json=sceneId" json:"scene_id,omitempty"` // SceneInfo.id of the destination scene
+	Subtitle      *string                `protobuf:"bytes,3,opt,name=subtitle" json:"subtitle,omitempty"`              // destination subtitle (e.g. "庇护所", "单人肉鸽试炼")
+	Reason        *string                `protobuf:"bytes,4,opt,name=reason" json:"reason,omitempty"`                  // enter_dungeon | return_town | retry | portal | switch_line
+	Dungeon       *bool                  `protobuf:"varint,5,opt,name=dungeon" json:"dungeon,omitempty"`               // true when entering a dungeon scene
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Travel) Reset() {
 	*x = Travel{}
-	mi := &file_btdemo_proto_msgTypes[18]
+	mi := &file_btdemo_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1823,7 +2313,7 @@ func (x *Travel) String() string {
 func (*Travel) ProtoMessage() {}
 
 func (x *Travel) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[18]
+	mi := &file_btdemo_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1836,7 +2326,7 @@ func (x *Travel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Travel.ProtoReflect.Descriptor instead.
 func (*Travel) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{18}
+	return file_btdemo_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *Travel) GetScene() string {
@@ -1844,6 +2334,34 @@ func (x *Travel) GetScene() string {
 		return *x.Scene
 	}
 	return ""
+}
+
+func (x *Travel) GetSceneId() string {
+	if x != nil && x.SceneId != nil {
+		return *x.SceneId
+	}
+	return ""
+}
+
+func (x *Travel) GetSubtitle() string {
+	if x != nil && x.Subtitle != nil {
+		return *x.Subtitle
+	}
+	return ""
+}
+
+func (x *Travel) GetReason() string {
+	if x != nil && x.Reason != nil {
+		return *x.Reason
+	}
+	return ""
+}
+
+func (x *Travel) GetDungeon() bool {
+	if x != nil && x.Dungeon != nil {
+		return *x.Dungeon
+	}
+	return false
 }
 
 // PetStatus is sent to the owner when the pet is summoned, dismissed, dies or respawns.
@@ -1859,7 +2377,7 @@ type PetStatus struct {
 
 func (x *PetStatus) Reset() {
 	*x = PetStatus{}
-	mi := &file_btdemo_proto_msgTypes[19]
+	mi := &file_btdemo_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1871,7 +2389,7 @@ func (x *PetStatus) String() string {
 func (*PetStatus) ProtoMessage() {}
 
 func (x *PetStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[19]
+	mi := &file_btdemo_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1884,7 +2402,7 @@ func (x *PetStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PetStatus.ProtoReflect.Descriptor instead.
 func (*PetStatus) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{19}
+	return file_btdemo_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *PetStatus) GetPet() string {
@@ -1929,7 +2447,7 @@ type PetInfo struct {
 
 func (x *PetInfo) Reset() {
 	*x = PetInfo{}
-	mi := &file_btdemo_proto_msgTypes[20]
+	mi := &file_btdemo_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1941,7 +2459,7 @@ func (x *PetInfo) String() string {
 func (*PetInfo) ProtoMessage() {}
 
 func (x *PetInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[20]
+	mi := &file_btdemo_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1954,7 +2472,7 @@ func (x *PetInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PetInfo.ProtoReflect.Descriptor instead.
 func (*PetInfo) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{20}
+	return file_btdemo_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *PetInfo) GetId() string {
@@ -2010,7 +2528,7 @@ type ItemInfo struct {
 
 func (x *ItemInfo) Reset() {
 	*x = ItemInfo{}
-	mi := &file_btdemo_proto_msgTypes[21]
+	mi := &file_btdemo_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2022,7 +2540,7 @@ func (x *ItemInfo) String() string {
 func (*ItemInfo) ProtoMessage() {}
 
 func (x *ItemInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[21]
+	mi := &file_btdemo_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2035,7 +2553,7 @@ func (x *ItemInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ItemInfo.ProtoReflect.Descriptor instead.
 func (*ItemInfo) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{21}
+	return file_btdemo_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ItemInfo) GetId() string {
@@ -2111,7 +2629,7 @@ type ItemStat struct {
 
 func (x *ItemStat) Reset() {
 	*x = ItemStat{}
-	mi := &file_btdemo_proto_msgTypes[22]
+	mi := &file_btdemo_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2123,7 +2641,7 @@ func (x *ItemStat) String() string {
 func (*ItemStat) ProtoMessage() {}
 
 func (x *ItemStat) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[22]
+	mi := &file_btdemo_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2136,7 +2654,7 @@ func (x *ItemStat) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ItemStat.ProtoReflect.Descriptor instead.
 func (*ItemStat) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{22}
+	return file_btdemo_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ItemStat) GetStat() string {
@@ -2165,7 +2683,7 @@ type ItemSlotted struct {
 
 func (x *ItemSlotted) Reset() {
 	*x = ItemSlotted{}
-	mi := &file_btdemo_proto_msgTypes[23]
+	mi := &file_btdemo_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2177,7 +2695,7 @@ func (x *ItemSlotted) String() string {
 func (*ItemSlotted) ProtoMessage() {}
 
 func (x *ItemSlotted) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[23]
+	mi := &file_btdemo_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2190,7 +2708,7 @@ func (x *ItemSlotted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ItemSlotted.ProtoReflect.Descriptor instead.
 func (*ItemSlotted) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{23}
+	return file_btdemo_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ItemSlotted) GetUid() int32 {
@@ -2225,7 +2743,7 @@ type Inventory struct {
 
 func (x *Inventory) Reset() {
 	*x = Inventory{}
-	mi := &file_btdemo_proto_msgTypes[24]
+	mi := &file_btdemo_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2237,7 +2755,7 @@ func (x *Inventory) String() string {
 func (*Inventory) ProtoMessage() {}
 
 func (x *Inventory) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[24]
+	mi := &file_btdemo_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2250,7 +2768,7 @@ func (x *Inventory) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Inventory.ProtoReflect.Descriptor instead.
 func (*Inventory) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{24}
+	return file_btdemo_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *Inventory) GetItems() []*ItemSlotted {
@@ -2278,7 +2796,7 @@ type SkillBar struct {
 
 func (x *SkillBar) Reset() {
 	*x = SkillBar{}
-	mi := &file_btdemo_proto_msgTypes[25]
+	mi := &file_btdemo_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2290,7 +2808,7 @@ func (x *SkillBar) String() string {
 func (*SkillBar) ProtoMessage() {}
 
 func (x *SkillBar) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[25]
+	mi := &file_btdemo_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2303,7 +2821,7 @@ func (x *SkillBar) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SkillBar.ProtoReflect.Descriptor instead.
 func (*SkillBar) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{25}
+	return file_btdemo_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *SkillBar) GetSkills() []*SkillInfo {
@@ -2339,7 +2857,7 @@ type SkillInfo struct {
 
 func (x *SkillInfo) Reset() {
 	*x = SkillInfo{}
-	mi := &file_btdemo_proto_msgTypes[26]
+	mi := &file_btdemo_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2351,7 +2869,7 @@ func (x *SkillInfo) String() string {
 func (*SkillInfo) ProtoMessage() {}
 
 func (x *SkillInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[26]
+	mi := &file_btdemo_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2364,7 +2882,7 @@ func (x *SkillInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SkillInfo.ProtoReflect.Descriptor instead.
 func (*SkillInfo) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{26}
+	return file_btdemo_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *SkillInfo) GetSlot() int32 {
@@ -2463,7 +2981,7 @@ type ClassInfo struct {
 
 func (x *ClassInfo) Reset() {
 	*x = ClassInfo{}
-	mi := &file_btdemo_proto_msgTypes[27]
+	mi := &file_btdemo_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2475,7 +2993,7 @@ func (x *ClassInfo) String() string {
 func (*ClassInfo) ProtoMessage() {}
 
 func (x *ClassInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[27]
+	mi := &file_btdemo_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2488,7 +3006,7 @@ func (x *ClassInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClassInfo.ProtoReflect.Descriptor instead.
 func (*ClassInfo) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{27}
+	return file_btdemo_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *ClassInfo) GetId() string {
@@ -2575,7 +3093,7 @@ type SkinInfo struct {
 
 func (x *SkinInfo) Reset() {
 	*x = SkinInfo{}
-	mi := &file_btdemo_proto_msgTypes[28]
+	mi := &file_btdemo_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2587,7 +3105,7 @@ func (x *SkinInfo) String() string {
 func (*SkinInfo) ProtoMessage() {}
 
 func (x *SkinInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[28]
+	mi := &file_btdemo_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2600,7 +3118,7 @@ func (x *SkinInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SkinInfo.ProtoReflect.Descriptor instead.
 func (*SkinInfo) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{28}
+	return file_btdemo_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *SkinInfo) GetId() string {
@@ -2657,15 +3175,19 @@ type Welcome struct {
 	// resumed: the same character as before (reconnected, or the client fell
 	// behind): drop every entity and expect Enter for all again; keep the
 	// player's own choices (no join picker).
-	Resumed       *bool      `protobuf:"varint,15,opt,name=resumed" json:"resumed,omitempty"`
-	Scene         *SceneInfo `protobuf:"bytes,16,opt,name=scene" json:"scene,omitempty"` // the scene and line the player is in
+	Resumed       *bool         `protobuf:"varint,15,opt,name=resumed" json:"resumed,omitempty"`
+	Scene         *SceneInfo    `protobuf:"bytes,16,opt,name=scene" json:"scene,omitempty"`         // the scene and line the player is in
+	Boons         []*BoonDef    `protobuf:"bytes,17,rep,name=boons" json:"boons,omitempty"`         // roguelike boon catalog (config/roguelike.yaml)
+	Talents       []*TalentDef  `protobuf:"bytes,18,rep,name=talents" json:"talents,omitempty"`     // permanent town sanctuary talents (config/roguelike.yaml)
+	Dungeons      []*DungeonDef `protobuf:"bytes,19,rep,name=dungeons" json:"dungeons,omitempty"`   // dungeon metadata for expedition board and portal previews
+	Synergies     []*SynergyDef `protobuf:"bytes,20,rep,name=synergies" json:"synergies,omitempty"` // tag synergy descriptions (config/roguelike.yaml)
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Welcome) Reset() {
 	*x = Welcome{}
-	mi := &file_btdemo_proto_msgTypes[29]
+	mi := &file_btdemo_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2677,7 +3199,7 @@ func (x *Welcome) String() string {
 func (*Welcome) ProtoMessage() {}
 
 func (x *Welcome) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[29]
+	mi := &file_btdemo_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2690,7 +3212,7 @@ func (x *Welcome) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Welcome.ProtoReflect.Descriptor instead.
 func (*Welcome) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{29}
+	return file_btdemo_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *Welcome) GetId() int32 {
@@ -2798,6 +3320,390 @@ func (x *Welcome) GetScene() *SceneInfo {
 	return nil
 }
 
+func (x *Welcome) GetBoons() []*BoonDef {
+	if x != nil {
+		return x.Boons
+	}
+	return nil
+}
+
+func (x *Welcome) GetTalents() []*TalentDef {
+	if x != nil {
+		return x.Talents
+	}
+	return nil
+}
+
+func (x *Welcome) GetDungeons() []*DungeonDef {
+	if x != nil {
+		return x.Dungeons
+	}
+	return nil
+}
+
+func (x *Welcome) GetSynergies() []*SynergyDef {
+	if x != nil {
+		return x.Synergies
+	}
+	return nil
+}
+
+// BoonDef is one roguelike boon definition from config/roguelike.yaml (sent once in Welcome).
+type BoonDef struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            *string                `protobuf:"bytes,1,opt,name=id" json:"id,omitempty"`
+	Name          *string                `protobuf:"bytes,2,opt,name=name" json:"name,omitempty"`
+	Desc          *string                `protobuf:"bytes,3,opt,name=desc" json:"desc,omitempty"`
+	Tag           *string                `protobuf:"bytes,4,opt,name=tag" json:"tag,omitempty"`       // flame | frost | storm | bulwark
+	Rarity        *string                `protobuf:"bytes,5,opt,name=rarity" json:"rarity,omitempty"` // common | rare | epic
+	MaxStack      *int32                 `protobuf:"varint,6,opt,name=max_stack,json=maxStack" json:"max_stack,omitempty"`
+	Cursed        *bool                  `protobuf:"varint,7,opt,name=cursed" json:"cursed,omitempty"`
+	StatsHint     *string                `protobuf:"bytes,8,opt,name=stats_hint,json=statsHint" json:"stats_hint,omitempty"` // concise numeric summary for boon cards
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BoonDef) Reset() {
+	*x = BoonDef{}
+	mi := &file_btdemo_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BoonDef) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BoonDef) ProtoMessage() {}
+
+func (x *BoonDef) ProtoReflect() protoreflect.Message {
+	mi := &file_btdemo_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BoonDef.ProtoReflect.Descriptor instead.
+func (*BoonDef) Descriptor() ([]byte, []int) {
+	return file_btdemo_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *BoonDef) GetId() string {
+	if x != nil && x.Id != nil {
+		return *x.Id
+	}
+	return ""
+}
+
+func (x *BoonDef) GetName() string {
+	if x != nil && x.Name != nil {
+		return *x.Name
+	}
+	return ""
+}
+
+func (x *BoonDef) GetDesc() string {
+	if x != nil && x.Desc != nil {
+		return *x.Desc
+	}
+	return ""
+}
+
+func (x *BoonDef) GetTag() string {
+	if x != nil && x.Tag != nil {
+		return *x.Tag
+	}
+	return ""
+}
+
+func (x *BoonDef) GetRarity() string {
+	if x != nil && x.Rarity != nil {
+		return *x.Rarity
+	}
+	return ""
+}
+
+func (x *BoonDef) GetMaxStack() int32 {
+	if x != nil && x.MaxStack != nil {
+		return *x.MaxStack
+	}
+	return 0
+}
+
+func (x *BoonDef) GetCursed() bool {
+	if x != nil && x.Cursed != nil {
+		return *x.Cursed
+	}
+	return false
+}
+
+func (x *BoonDef) GetStatsHint() string {
+	if x != nil && x.StatsHint != nil {
+		return *x.StatsHint
+	}
+	return ""
+}
+
+// TalentDef is one permanent sanctuary talent from config/roguelike.yaml (sent once in Welcome).
+type TalentDef struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            *string                `protobuf:"bytes,1,opt,name=id" json:"id,omitempty"`
+	Name          *string                `protobuf:"bytes,2,opt,name=name" json:"name,omitempty"`
+	Desc          *string                `protobuf:"bytes,3,opt,name=desc" json:"desc,omitempty"`
+	MaxRank       *int32                 `protobuf:"varint,4,opt,name=max_rank,json=maxRank" json:"max_rank,omitempty"`
+	Costs         []int32                `protobuf:"varint,5,rep,name=costs" json:"costs,omitempty"`                         // shard cost for each rank 1..max_rank
+	ValueHint     *string                `protobuf:"bytes,6,opt,name=value_hint,json=valueHint" json:"value_hint,omitempty"` // concise per-rank bonus summary
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TalentDef) Reset() {
+	*x = TalentDef{}
+	mi := &file_btdemo_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TalentDef) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TalentDef) ProtoMessage() {}
+
+func (x *TalentDef) ProtoReflect() protoreflect.Message {
+	mi := &file_btdemo_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TalentDef.ProtoReflect.Descriptor instead.
+func (*TalentDef) Descriptor() ([]byte, []int) {
+	return file_btdemo_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *TalentDef) GetId() string {
+	if x != nil && x.Id != nil {
+		return *x.Id
+	}
+	return ""
+}
+
+func (x *TalentDef) GetName() string {
+	if x != nil && x.Name != nil {
+		return *x.Name
+	}
+	return ""
+}
+
+func (x *TalentDef) GetDesc() string {
+	if x != nil && x.Desc != nil {
+		return *x.Desc
+	}
+	return ""
+}
+
+func (x *TalentDef) GetMaxRank() int32 {
+	if x != nil && x.MaxRank != nil {
+		return *x.MaxRank
+	}
+	return 0
+}
+
+func (x *TalentDef) GetCosts() []int32 {
+	if x != nil {
+		return x.Costs
+	}
+	return nil
+}
+
+func (x *TalentDef) GetValueHint() string {
+	if x != nil && x.ValueHint != nil {
+		return *x.ValueHint
+	}
+	return ""
+}
+
+// DungeonDef is static metadata for one dungeon scene (sent once in Welcome).
+type DungeonDef struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            *string                `protobuf:"bytes,1,opt,name=id" json:"id,omitempty"`
+	Name          *string                `protobuf:"bytes,2,opt,name=name" json:"name,omitempty"`
+	Desc          *string                `protobuf:"bytes,3,opt,name=desc" json:"desc,omitempty"`
+	RecLevel      *int32                 `protobuf:"varint,4,opt,name=rec_level,json=recLevel" json:"rec_level,omitempty"` // recommended character level
+	Rooms         *int32                 `protobuf:"varint,5,opt,name=rooms" json:"rooms,omitempty"`                       // main combat room count along one run path
+	BossName      *string                `protobuf:"bytes,6,opt,name=boss_name,json=bossName" json:"boss_name,omitempty"`
+	ShardReward   *int32                 `protobuf:"varint,7,opt,name=shard_reward,json=shardReward" json:"shard_reward,omitempty"` // base completion shard reward (tier 0)
+	Skins         []string               `protobuf:"bytes,8,rep,name=skins" json:"skins,omitempty"`                                 // SkinInfo.id unlockable in this dungeon
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DungeonDef) Reset() {
+	*x = DungeonDef{}
+	mi := &file_btdemo_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DungeonDef) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DungeonDef) ProtoMessage() {}
+
+func (x *DungeonDef) ProtoReflect() protoreflect.Message {
+	mi := &file_btdemo_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DungeonDef.ProtoReflect.Descriptor instead.
+func (*DungeonDef) Descriptor() ([]byte, []int) {
+	return file_btdemo_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *DungeonDef) GetId() string {
+	if x != nil && x.Id != nil {
+		return *x.Id
+	}
+	return ""
+}
+
+func (x *DungeonDef) GetName() string {
+	if x != nil && x.Name != nil {
+		return *x.Name
+	}
+	return ""
+}
+
+func (x *DungeonDef) GetDesc() string {
+	if x != nil && x.Desc != nil {
+		return *x.Desc
+	}
+	return ""
+}
+
+func (x *DungeonDef) GetRecLevel() int32 {
+	if x != nil && x.RecLevel != nil {
+		return *x.RecLevel
+	}
+	return 0
+}
+
+func (x *DungeonDef) GetRooms() int32 {
+	if x != nil && x.Rooms != nil {
+		return *x.Rooms
+	}
+	return 0
+}
+
+func (x *DungeonDef) GetBossName() string {
+	if x != nil && x.BossName != nil {
+		return *x.BossName
+	}
+	return ""
+}
+
+func (x *DungeonDef) GetShardReward() int32 {
+	if x != nil && x.ShardReward != nil {
+		return *x.ShardReward
+	}
+	return 0
+}
+
+func (x *DungeonDef) GetSkins() []string {
+	if x != nil {
+		return x.Skins
+	}
+	return nil
+}
+
+// SynergyDef describes the 2-stack and 4-stack tag synergy bonuses (sent once in Welcome).
+type SynergyDef struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Tag           *string                `protobuf:"bytes,1,opt,name=tag" json:"tag,omitempty"` // flame | frost | storm | bulwark
+	Name          *string                `protobuf:"bytes,2,opt,name=name" json:"name,omitempty"`
+	Tier2Desc     *string                `protobuf:"bytes,3,opt,name=tier2_desc,json=tier2Desc" json:"tier2_desc,omitempty"`
+	Tier4Desc     *string                `protobuf:"bytes,4,opt,name=tier4_desc,json=tier4Desc" json:"tier4_desc,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SynergyDef) Reset() {
+	*x = SynergyDef{}
+	mi := &file_btdemo_proto_msgTypes[40]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SynergyDef) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SynergyDef) ProtoMessage() {}
+
+func (x *SynergyDef) ProtoReflect() protoreflect.Message {
+	mi := &file_btdemo_proto_msgTypes[40]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SynergyDef.ProtoReflect.Descriptor instead.
+func (*SynergyDef) Descriptor() ([]byte, []int) {
+	return file_btdemo_proto_rawDescGZIP(), []int{40}
+}
+
+func (x *SynergyDef) GetTag() string {
+	if x != nil && x.Tag != nil {
+		return *x.Tag
+	}
+	return ""
+}
+
+func (x *SynergyDef) GetName() string {
+	if x != nil && x.Name != nil {
+		return *x.Name
+	}
+	return ""
+}
+
+func (x *SynergyDef) GetTier2Desc() string {
+	if x != nil && x.Tier2Desc != nil {
+		return *x.Tier2Desc
+	}
+	return ""
+}
+
+func (x *SynergyDef) GetTier4Desc() string {
+	if x != nil && x.Tier4Desc != nil {
+		return *x.Tier4Desc
+	}
+	return ""
+}
+
 // SceneInfo is the scene the player is in. map_w / map_h in Welcome are its size.
 type SceneInfo struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
@@ -2811,13 +3717,16 @@ type SceneInfo struct {
 	Dungeon       *bool       `protobuf:"varint,6,opt,name=dungeon" json:"dungeon,omitempty"`
 	Rooms         []*RoomInfo `protobuf:"bytes,7,rep,name=rooms" json:"rooms,omitempty"`
 	Gates         []*GateInfo `protobuf:"bytes,8,rep,name=gates" json:"gates,omitempty"`
+	Town          *bool       `protobuf:"varint,9,opt,name=town" json:"town,omitempty"`         // true for town hub scenes (loadout & sanctuary unlocked)
+	Tier          *int32      `protobuf:"varint,10,opt,name=tier" json:"tier,omitempty"`        // active difficulty tier (0..2) in a dungeon
+	Subtitle      *string     `protobuf:"bytes,11,opt,name=subtitle" json:"subtitle,omitempty"` // area subtitle (e.g. "庇护所", "单人肉鸽试炼")
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SceneInfo) Reset() {
 	*x = SceneInfo{}
-	mi := &file_btdemo_proto_msgTypes[30]
+	mi := &file_btdemo_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2829,7 +3738,7 @@ func (x *SceneInfo) String() string {
 func (*SceneInfo) ProtoMessage() {}
 
 func (x *SceneInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[30]
+	mi := &file_btdemo_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2842,7 +3751,7 @@ func (x *SceneInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SceneInfo.ProtoReflect.Descriptor instead.
 func (*SceneInfo) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{30}
+	return file_btdemo_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *SceneInfo) GetId() string {
@@ -2901,6 +3810,27 @@ func (x *SceneInfo) GetGates() []*GateInfo {
 	return nil
 }
 
+func (x *SceneInfo) GetTown() bool {
+	if x != nil && x.Town != nil {
+		return *x.Town
+	}
+	return false
+}
+
+func (x *SceneInfo) GetTier() int32 {
+	if x != nil && x.Tier != nil {
+		return *x.Tier
+	}
+	return 0
+}
+
+func (x *SceneInfo) GetSubtitle() string {
+	if x != nil && x.Subtitle != nil {
+		return *x.Subtitle
+	}
+	return ""
+}
+
 // RoomInfo is a room of a dungeon: walking in starts its waves.
 type RoomInfo struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -2910,17 +3840,19 @@ type RoomInfo struct {
 	Y             *int32                 `protobuf:"varint,4,req,name=y" json:"y,omitempty"`
 	W             *int32                 `protobuf:"varint,5,req,name=w" json:"w,omitempty"`
 	H             *int32                 `protobuf:"varint,6,req,name=h" json:"h,omitempty"`
-	Waves         *int32                 `protobuf:"varint,7,opt,name=waves" json:"waves,omitempty"`  // 0 = a safe room (cleared as soon as someone walks in)
-	Reward        *string                `protobuf:"bytes,8,opt,name=reward" json:"reward,omitempty"` // given on clear: heal | gear | boon (drawn above the gates leading in)
-	Dark          *bool                  `protobuf:"varint,9,opt,name=dark" json:"dark,omitempty"`    // a dark room: only the player's own small circle and lit braziers are lit
-	Key           *string                `protobuf:"bytes,10,opt,name=key" json:"key,omitempty"`      // the key given on clear (LevelState.keys once taken)
+	Waves         *int32                 `protobuf:"varint,7,opt,name=waves" json:"waves,omitempty"`                           // 0 = a safe room (cleared as soon as someone walks in)
+	Reward        *string                `protobuf:"bytes,8,opt,name=reward" json:"reward,omitempty"`                          // given on clear: heal | gear | boon (drawn above the gates leading in)
+	Dark          *bool                  `protobuf:"varint,9,opt,name=dark" json:"dark,omitempty"`                             // a dark room: only the player's own small circle and lit braziers are lit
+	Key           *string                `protobuf:"bytes,10,opt,name=key" json:"key,omitempty"`                               // the key given on clear (LevelState.keys once taken)
+	Boss          *bool                  `protobuf:"varint,11,opt,name=boss" json:"boss,omitempty"`                            // true for the final boss room
+	BoonOffer     *bool                  `protobuf:"varint,12,opt,name=boon_offer,json=boonOffer" json:"boon_offer,omitempty"` // true if clearing opens a 3-choose-1 boon offer
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *RoomInfo) Reset() {
 	*x = RoomInfo{}
-	mi := &file_btdemo_proto_msgTypes[31]
+	mi := &file_btdemo_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2932,7 +3864,7 @@ func (x *RoomInfo) String() string {
 func (*RoomInfo) ProtoMessage() {}
 
 func (x *RoomInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[31]
+	mi := &file_btdemo_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2945,7 +3877,7 @@ func (x *RoomInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RoomInfo.ProtoReflect.Descriptor instead.
 func (*RoomInfo) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{31}
+	return file_btdemo_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *RoomInfo) GetId() string {
@@ -3018,6 +3950,20 @@ func (x *RoomInfo) GetKey() string {
 	return ""
 }
 
+func (x *RoomInfo) GetBoss() bool {
+	if x != nil && x.Boss != nil {
+		return *x.Boss
+	}
+	return false
+}
+
+func (x *RoomInfo) GetBoonOffer() bool {
+	if x != nil && x.BoonOffer != nil {
+		return *x.BoonOffer
+	}
+	return false
+}
+
 // GateInfo is a gate between rooms: a rectangle that blocks the way while closed.
 type GateInfo struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -3026,16 +3972,17 @@ type GateInfo struct {
 	Y             *int32                 `protobuf:"varint,3,req,name=y" json:"y,omitempty"`
 	W             *int32                 `protobuf:"varint,4,req,name=w" json:"w,omitempty"`
 	H             *int32                 `protobuf:"varint,5,req,name=h" json:"h,omitempty"`
-	To            *string                `protobuf:"bytes,6,opt,name=to" json:"to,omitempty"`      // RoomInfo.id it leads into (show that room's reward on it)
-	Key           *string                `protobuf:"bytes,7,opt,name=key" json:"key,omitempty"`    // the key it needs (a lock is drawn until LevelState.keys has it)
-	Bare          *bool                  `protobuf:"varint,8,opt,name=bare" json:"bare,omitempty"` // no fence: the thing standing in it is all there is to see (a pillar in the boss pit)
+	To            *string                `protobuf:"bytes,6,opt,name=to" json:"to,omitempty"`                                   // RoomInfo.id it leads into (show that room's reward on it)
+	Key           *string                `protobuf:"bytes,7,opt,name=key" json:"key,omitempty"`                                 // the key it needs (a lock is drawn until LevelState.keys has it)
+	Bare          *bool                  `protobuf:"varint,8,opt,name=bare" json:"bare,omitempty"`                              // no fence: the thing standing in it is all there is to see (a pillar in the boss pit)
+	RewardHint    *string                `protobuf:"bytes,9,opt,name=reward_hint,json=rewardHint" json:"reward_hint,omitempty"` // concise label for the room behind the gate (e.g. "祝福 3选1", "首领")
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GateInfo) Reset() {
 	*x = GateInfo{}
-	mi := &file_btdemo_proto_msgTypes[32]
+	mi := &file_btdemo_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3047,7 +3994,7 @@ func (x *GateInfo) String() string {
 func (*GateInfo) ProtoMessage() {}
 
 func (x *GateInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[32]
+	mi := &file_btdemo_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3060,7 +4007,7 @@ func (x *GateInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GateInfo.ProtoReflect.Descriptor instead.
 func (*GateInfo) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{32}
+	return file_btdemo_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *GateInfo) GetId() string {
@@ -3119,19 +4066,33 @@ func (x *GateInfo) GetBare() bool {
 	return false
 }
 
+func (x *GateInfo) GetRewardHint() string {
+	if x != nil && x.RewardHint != nil {
+		return *x.RewardHint
+	}
+	return ""
+}
+
 // LevelState is the whole progress of a dungeon.
 type LevelState struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Rooms         []*RoomState           `protobuf:"bytes,1,rep,name=rooms" json:"rooms,omitempty"`
-	Open          []string               `protobuf:"bytes,2,rep,name=open" json:"open,omitempty"` // GateInfo.id of every open gate
-	Keys          []string               `protobuf:"bytes,3,rep,name=keys" json:"keys,omitempty"` // keys taken so far in this dungeon
+	Open          []string               `protobuf:"bytes,2,rep,name=open" json:"open,omitempty"`                                      // GateInfo.id of every open gate
+	Keys          []string               `protobuf:"bytes,3,rep,name=keys" json:"keys,omitempty"`                                      // keys taken so far in this dungeon
+	RunPhase      *string                `protobuf:"bytes,4,opt,name=run_phase,json=runPhase" json:"run_phase,omitempty"`              // "" | "active" | "victory" | "retreated"
+	Kills         *int32                 `protobuf:"varint,5,opt,name=kills" json:"kills,omitempty"`                                   // monsters slain in this run
+	Deaths        *int32                 `protobuf:"varint,6,opt,name=deaths" json:"deaths,omitempty"`                                 // player deaths in this run
+	RoomsCleared  *int32                 `protobuf:"varint,7,opt,name=rooms_cleared,json=roomsCleared" json:"rooms_cleared,omitempty"` // combat rooms cleared in this run
+	RoomsTotal    *int32                 `protobuf:"varint,8,opt,name=rooms_total,json=roomsTotal" json:"rooms_total,omitempty"`       // total combat rooms along the dungeon path
+	StartedAt     *int64                 `protobuf:"varint,9,opt,name=started_at,json=startedAt" json:"started_at,omitempty"`          // server clock (ms) when the run began
+	Tier          *int32                 `protobuf:"varint,10,opt,name=tier" json:"tier,omitempty"`                                    // active difficulty tier (0..2)
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *LevelState) Reset() {
 	*x = LevelState{}
-	mi := &file_btdemo_proto_msgTypes[33]
+	mi := &file_btdemo_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3143,7 +4104,7 @@ func (x *LevelState) String() string {
 func (*LevelState) ProtoMessage() {}
 
 func (x *LevelState) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[33]
+	mi := &file_btdemo_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3156,7 +4117,7 @@ func (x *LevelState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LevelState.ProtoReflect.Descriptor instead.
 func (*LevelState) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{33}
+	return file_btdemo_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *LevelState) GetRooms() []*RoomState {
@@ -3180,6 +4141,55 @@ func (x *LevelState) GetKeys() []string {
 	return nil
 }
 
+func (x *LevelState) GetRunPhase() string {
+	if x != nil && x.RunPhase != nil {
+		return *x.RunPhase
+	}
+	return ""
+}
+
+func (x *LevelState) GetKills() int32 {
+	if x != nil && x.Kills != nil {
+		return *x.Kills
+	}
+	return 0
+}
+
+func (x *LevelState) GetDeaths() int32 {
+	if x != nil && x.Deaths != nil {
+		return *x.Deaths
+	}
+	return 0
+}
+
+func (x *LevelState) GetRoomsCleared() int32 {
+	if x != nil && x.RoomsCleared != nil {
+		return *x.RoomsCleared
+	}
+	return 0
+}
+
+func (x *LevelState) GetRoomsTotal() int32 {
+	if x != nil && x.RoomsTotal != nil {
+		return *x.RoomsTotal
+	}
+	return 0
+}
+
+func (x *LevelState) GetStartedAt() int64 {
+	if x != nil && x.StartedAt != nil {
+		return *x.StartedAt
+	}
+	return 0
+}
+
+func (x *LevelState) GetTier() int32 {
+	if x != nil && x.Tier != nil {
+		return *x.Tier
+	}
+	return 0
+}
+
 type RoomState struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            *string                `protobuf:"bytes,1,req,name=id" json:"id,omitempty"`
@@ -3191,7 +4201,7 @@ type RoomState struct {
 
 func (x *RoomState) Reset() {
 	*x = RoomState{}
-	mi := &file_btdemo_proto_msgTypes[34]
+	mi := &file_btdemo_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3203,7 +4213,7 @@ func (x *RoomState) String() string {
 func (*RoomState) ProtoMessage() {}
 
 func (x *RoomState) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[34]
+	mi := &file_btdemo_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3216,7 +4226,7 @@ func (x *RoomState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RoomState.ProtoReflect.Descriptor instead.
 func (*RoomState) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{34}
+	return file_btdemo_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *RoomState) GetId() string {
@@ -3240,7 +4250,7 @@ func (x *RoomState) GetWave() int32 {
 	return 0
 }
 
-// PortalInfo is a gate to another scene: stand in it for a moment to travel.
+// PortalInfo is a gate to another scene: stand in it for a moment (or interact to confirm) to travel.
 type PortalInfo struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	X             *int32                 `protobuf:"varint,1,req,name=x" json:"x,omitempty"`
@@ -3248,13 +4258,17 @@ type PortalInfo struct {
 	R             *int32                 `protobuf:"varint,3,req,name=r" json:"r,omitempty"`
 	To            *string                `protobuf:"bytes,4,req,name=to" json:"to,omitempty"`                       // SceneInfo.id of the scene it leads to
 	ToName        *string                `protobuf:"bytes,5,req,name=to_name,json=toName" json:"to_name,omitempty"` // and its name
+	Id            *string                `protobuf:"bytes,6,opt,name=id" json:"id,omitempty"`                       // portal object name in the map (e.g. to_wolf_trail)
+	Kind          *string                `protobuf:"bytes,7,opt,name=kind" json:"kind,omitempty"`                   // field | dungeon | exit
+	Confirm       *bool                  `protobuf:"varint,8,opt,name=confirm" json:"confirm,omitempty"`            // true = requires explicit InteractPortal / EnterDungeon (no auto-dwell)
+	Dwell         *int32                 `protobuf:"varint,9,opt,name=dwell" json:"dwell,omitempty"`                // auto-teleport dwell duration in ms (0 when confirm = true)
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PortalInfo) Reset() {
 	*x = PortalInfo{}
-	mi := &file_btdemo_proto_msgTypes[35]
+	mi := &file_btdemo_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3266,7 +4280,7 @@ func (x *PortalInfo) String() string {
 func (*PortalInfo) ProtoMessage() {}
 
 func (x *PortalInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[35]
+	mi := &file_btdemo_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3279,7 +4293,7 @@ func (x *PortalInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PortalInfo.ProtoReflect.Descriptor instead.
 func (*PortalInfo) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{35}
+	return file_btdemo_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *PortalInfo) GetX() int32 {
@@ -3317,6 +4331,34 @@ func (x *PortalInfo) GetToName() string {
 	return ""
 }
 
+func (x *PortalInfo) GetId() string {
+	if x != nil && x.Id != nil {
+		return *x.Id
+	}
+	return ""
+}
+
+func (x *PortalInfo) GetKind() string {
+	if x != nil && x.Kind != nil {
+		return *x.Kind
+	}
+	return ""
+}
+
+func (x *PortalInfo) GetConfirm() bool {
+	if x != nil && x.Confirm != nil {
+		return *x.Confirm
+	}
+	return false
+}
+
+func (x *PortalInfo) GetDwell() int32 {
+	if x != nil && x.Dwell != nil {
+		return *x.Dwell
+	}
+	return 0
+}
+
 // Obstacle is a collision shape in map coordinates.
 type Obstacle struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -3332,7 +4374,7 @@ type Obstacle struct {
 
 func (x *Obstacle) Reset() {
 	*x = Obstacle{}
-	mi := &file_btdemo_proto_msgTypes[36]
+	mi := &file_btdemo_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3344,7 +4386,7 @@ func (x *Obstacle) String() string {
 func (*Obstacle) ProtoMessage() {}
 
 func (x *Obstacle) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[36]
+	mi := &file_btdemo_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3357,7 +4399,7 @@ func (x *Obstacle) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Obstacle.ProtoReflect.Descriptor instead.
 func (*Obstacle) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{36}
+	return file_btdemo_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *Obstacle) GetShape() ObstacleShape {
@@ -3423,7 +4465,7 @@ type EntityInfo struct {
 
 func (x *EntityInfo) Reset() {
 	*x = EntityInfo{}
-	mi := &file_btdemo_proto_msgTypes[37]
+	mi := &file_btdemo_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3435,7 +4477,7 @@ func (x *EntityInfo) String() string {
 func (*EntityInfo) ProtoMessage() {}
 
 func (x *EntityInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[37]
+	mi := &file_btdemo_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3448,7 +4490,7 @@ func (x *EntityInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EntityInfo.ProtoReflect.Descriptor instead.
 func (*EntityInfo) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{37}
+	return file_btdemo_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *EntityInfo) GetId() int32 {
@@ -3530,7 +4572,7 @@ type Enter struct {
 
 func (x *Enter) Reset() {
 	*x = Enter{}
-	mi := &file_btdemo_proto_msgTypes[38]
+	mi := &file_btdemo_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3542,7 +4584,7 @@ func (x *Enter) String() string {
 func (*Enter) ProtoMessage() {}
 
 func (x *Enter) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[38]
+	mi := &file_btdemo_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3555,7 +4597,7 @@ func (x *Enter) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Enter.ProtoReflect.Descriptor instead.
 func (*Enter) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{38}
+	return file_btdemo_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *Enter) GetEnts() []*EntityInfo {
@@ -3574,7 +4616,7 @@ type Leave struct {
 
 func (x *Leave) Reset() {
 	*x = Leave{}
-	mi := &file_btdemo_proto_msgTypes[39]
+	mi := &file_btdemo_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3586,7 +4628,7 @@ func (x *Leave) String() string {
 func (*Leave) ProtoMessage() {}
 
 func (x *Leave) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[39]
+	mi := &file_btdemo_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3599,7 +4641,7 @@ func (x *Leave) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Leave.ProtoReflect.Descriptor instead.
 func (*Leave) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{39}
+	return file_btdemo_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *Leave) GetIds() []int32 {
@@ -3634,7 +4676,7 @@ type EntityState struct {
 
 func (x *EntityState) Reset() {
 	*x = EntityState{}
-	mi := &file_btdemo_proto_msgTypes[40]
+	mi := &file_btdemo_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3646,7 +4688,7 @@ func (x *EntityState) String() string {
 func (*EntityState) ProtoMessage() {}
 
 func (x *EntityState) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[40]
+	mi := &file_btdemo_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3659,7 +4701,7 @@ func (x *EntityState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EntityState.ProtoReflect.Descriptor instead.
 func (*EntityState) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{40}
+	return file_btdemo_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *EntityState) GetId() int32 {
@@ -3798,7 +4840,7 @@ type Event struct {
 
 func (x *Event) Reset() {
 	*x = Event{}
-	mi := &file_btdemo_proto_msgTypes[41]
+	mi := &file_btdemo_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3810,7 +4852,7 @@ func (x *Event) String() string {
 func (*Event) ProtoMessage() {}
 
 func (x *Event) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[41]
+	mi := &file_btdemo_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3823,7 +4865,7 @@ func (x *Event) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Event.ProtoReflect.Descriptor instead.
 func (*Event) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{41}
+	return file_btdemo_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *Event) GetKind() EventKind {
@@ -4083,7 +5125,7 @@ type Attrs struct {
 
 func (x *Attrs) Reset() {
 	*x = Attrs{}
-	mi := &file_btdemo_proto_msgTypes[42]
+	mi := &file_btdemo_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4095,7 +5137,7 @@ func (x *Attrs) String() string {
 func (*Attrs) ProtoMessage() {}
 
 func (x *Attrs) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[42]
+	mi := &file_btdemo_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4108,7 +5150,7 @@ func (x *Attrs) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Attrs.ProtoReflect.Descriptor instead.
 func (*Attrs) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{42}
+	return file_btdemo_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *Attrs) GetStr() int32 {
@@ -4155,7 +5197,7 @@ type Derived struct {
 
 func (x *Derived) Reset() {
 	*x = Derived{}
-	mi := &file_btdemo_proto_msgTypes[43]
+	mi := &file_btdemo_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4167,7 +5209,7 @@ func (x *Derived) String() string {
 func (*Derived) ProtoMessage() {}
 
 func (x *Derived) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[43]
+	mi := &file_btdemo_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4180,7 +5222,7 @@ func (x *Derived) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Derived.ProtoReflect.Descriptor instead.
 func (*Derived) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{43}
+	return file_btdemo_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *Derived) GetMaxHp() int32 {
@@ -4249,7 +5291,7 @@ type SkillCooldown struct {
 
 func (x *SkillCooldown) Reset() {
 	*x = SkillCooldown{}
-	mi := &file_btdemo_proto_msgTypes[44]
+	mi := &file_btdemo_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4261,7 +5303,7 @@ func (x *SkillCooldown) String() string {
 func (*SkillCooldown) ProtoMessage() {}
 
 func (x *SkillCooldown) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[44]
+	mi := &file_btdemo_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4274,7 +5316,7 @@ func (x *SkillCooldown) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SkillCooldown.ProtoReflect.Descriptor instead.
 func (*SkillCooldown) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{44}
+	return file_btdemo_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *SkillCooldown) GetSkill() string {
@@ -4301,7 +5343,7 @@ type BuffInfo struct {
 
 func (x *BuffInfo) Reset() {
 	*x = BuffInfo{}
-	mi := &file_btdemo_proto_msgTypes[45]
+	mi := &file_btdemo_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4313,7 +5355,7 @@ func (x *BuffInfo) String() string {
 func (*BuffInfo) ProtoMessage() {}
 
 func (x *BuffInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[45]
+	mi := &file_btdemo_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4326,7 +5368,7 @@ func (x *BuffInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BuffInfo.ProtoReflect.Descriptor instead.
 func (*BuffInfo) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{45}
+	return file_btdemo_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *BuffInfo) GetName() string {
@@ -4363,13 +5405,14 @@ type SelfInfo struct {
 	BuffsSet      *bool                  `protobuf:"varint,12,opt,name=buffs_set,json=buffsSet" json:"buffs_set,omitempty"`
 	Skins         []string               `protobuf:"bytes,13,rep,name=skins" json:"skins,omitempty"` // locked skins this character has earned (SkinInfo.unlock)
 	SkinsSet      *bool                  `protobuf:"varint,14,opt,name=skins_set,json=skinsSet" json:"skins_set,omitempty"`
+	CanPick       *bool                  `protobuf:"varint,15,opt,name=can_pick,json=canPick" json:"can_pick,omitempty"` // true when the player is allowed to switch class/skills (town, join, death)
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SelfInfo) Reset() {
 	*x = SelfInfo{}
-	mi := &file_btdemo_proto_msgTypes[46]
+	mi := &file_btdemo_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4381,7 +5424,7 @@ func (x *SelfInfo) String() string {
 func (*SelfInfo) ProtoMessage() {}
 
 func (x *SelfInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[46]
+	mi := &file_btdemo_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4394,7 +5437,7 @@ func (x *SelfInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SelfInfo.ProtoReflect.Descriptor instead.
 func (*SelfInfo) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{46}
+	return file_btdemo_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *SelfInfo) GetLv() int32 {
@@ -4495,6 +5538,13 @@ func (x *SelfInfo) GetSkinsSet() bool {
 	return false
 }
 
+func (x *SelfInfo) GetCanPick() bool {
+	if x != nil && x.CanPick != nil {
+		return *x.CanPick
+	}
+	return false
+}
+
 // ZoneList is the whole new list of heal zones (sent when it changes).
 type ZoneList struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -4505,7 +5555,7 @@ type ZoneList struct {
 
 func (x *ZoneList) Reset() {
 	*x = ZoneList{}
-	mi := &file_btdemo_proto_msgTypes[47]
+	mi := &file_btdemo_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4517,7 +5567,7 @@ func (x *ZoneList) String() string {
 func (*ZoneList) ProtoMessage() {}
 
 func (x *ZoneList) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[47]
+	mi := &file_btdemo_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4530,7 +5580,7 @@ func (x *ZoneList) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ZoneList.ProtoReflect.Descriptor instead.
 func (*ZoneList) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{47}
+	return file_btdemo_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *ZoneList) GetZones() []*Zone {
@@ -4562,7 +5612,7 @@ type Zone struct {
 
 func (x *Zone) Reset() {
 	*x = Zone{}
-	mi := &file_btdemo_proto_msgTypes[48]
+	mi := &file_btdemo_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4574,7 +5624,7 @@ func (x *Zone) String() string {
 func (*Zone) ProtoMessage() {}
 
 func (x *Zone) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[48]
+	mi := &file_btdemo_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4587,7 +5637,7 @@ func (x *Zone) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Zone.ProtoReflect.Descriptor instead.
 func (*Zone) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{48}
+	return file_btdemo_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *Zone) GetId() int32 {
@@ -4693,7 +5743,7 @@ type AiNode struct {
 
 func (x *AiNode) Reset() {
 	*x = AiNode{}
-	mi := &file_btdemo_proto_msgTypes[49]
+	mi := &file_btdemo_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4705,7 +5755,7 @@ func (x *AiNode) String() string {
 func (*AiNode) ProtoMessage() {}
 
 func (x *AiNode) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[49]
+	mi := &file_btdemo_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4718,7 +5768,7 @@ func (x *AiNode) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AiNode.ProtoReflect.Descriptor instead.
 func (*AiNode) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{49}
+	return file_btdemo_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *AiNode) GetNode() int32 {
@@ -4804,7 +5854,7 @@ type AiScore struct {
 
 func (x *AiScore) Reset() {
 	*x = AiScore{}
-	mi := &file_btdemo_proto_msgTypes[50]
+	mi := &file_btdemo_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4816,7 +5866,7 @@ func (x *AiScore) String() string {
 func (*AiScore) ProtoMessage() {}
 
 func (x *AiScore) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[50]
+	mi := &file_btdemo_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4829,7 +5879,7 @@ func (x *AiScore) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AiScore.ProtoReflect.Descriptor instead.
 func (*AiScore) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{50}
+	return file_btdemo_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *AiScore) GetNode() int32 {
@@ -4865,7 +5915,7 @@ type AiCheck struct {
 
 func (x *AiCheck) Reset() {
 	*x = AiCheck{}
-	mi := &file_btdemo_proto_msgTypes[51]
+	mi := &file_btdemo_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4877,7 +5927,7 @@ func (x *AiCheck) String() string {
 func (*AiCheck) ProtoMessage() {}
 
 func (x *AiCheck) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[51]
+	mi := &file_btdemo_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4890,7 +5940,7 @@ func (x *AiCheck) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AiCheck.ProtoReflect.Descriptor instead.
 func (*AiCheck) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{51}
+	return file_btdemo_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *AiCheck) GetNode() int32 {
@@ -4927,7 +5977,7 @@ type AiTreeDef struct {
 
 func (x *AiTreeDef) Reset() {
 	*x = AiTreeDef{}
-	mi := &file_btdemo_proto_msgTypes[52]
+	mi := &file_btdemo_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4939,7 +5989,7 @@ func (x *AiTreeDef) String() string {
 func (*AiTreeDef) ProtoMessage() {}
 
 func (x *AiTreeDef) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[52]
+	mi := &file_btdemo_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4952,7 +6002,7 @@ func (x *AiTreeDef) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AiTreeDef.ProtoReflect.Descriptor instead.
 func (*AiTreeDef) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{52}
+	return file_btdemo_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *AiTreeDef) GetRoot() int32 {
@@ -4988,7 +6038,7 @@ type AiTreeNode struct {
 
 func (x *AiTreeNode) Reset() {
 	*x = AiTreeNode{}
-	mi := &file_btdemo_proto_msgTypes[53]
+	mi := &file_btdemo_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5000,7 +6050,7 @@ func (x *AiTreeNode) String() string {
 func (*AiTreeNode) ProtoMessage() {}
 
 func (x *AiTreeNode) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[53]
+	mi := &file_btdemo_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5013,7 +6063,7 @@ func (x *AiTreeNode) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AiTreeNode.ProtoReflect.Descriptor instead.
 func (*AiTreeNode) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{53}
+	return file_btdemo_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *AiTreeNode) GetId() int32 {
@@ -5103,7 +6153,7 @@ type AiTick struct {
 
 func (x *AiTick) Reset() {
 	*x = AiTick{}
-	mi := &file_btdemo_proto_msgTypes[54]
+	mi := &file_btdemo_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5115,7 +6165,7 @@ func (x *AiTick) String() string {
 func (*AiTick) ProtoMessage() {}
 
 func (x *AiTick) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[54]
+	mi := &file_btdemo_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5128,7 +6178,7 @@ func (x *AiTick) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AiTick.ProtoReflect.Descriptor instead.
 func (*AiTick) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{54}
+	return file_btdemo_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *AiTick) GetTime() int64 {
@@ -5155,7 +6205,7 @@ type KeyValue struct {
 
 func (x *KeyValue) Reset() {
 	*x = KeyValue{}
-	mi := &file_btdemo_proto_msgTypes[55]
+	mi := &file_btdemo_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5167,7 +6217,7 @@ func (x *KeyValue) String() string {
 func (*KeyValue) ProtoMessage() {}
 
 func (x *KeyValue) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[55]
+	mi := &file_btdemo_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5180,7 +6230,7 @@ func (x *KeyValue) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KeyValue.ProtoReflect.Descriptor instead.
 func (*KeyValue) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{55}
+	return file_btdemo_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *KeyValue) GetKey() string {
@@ -5212,7 +6262,7 @@ type AiTrace struct {
 
 func (x *AiTrace) Reset() {
 	*x = AiTrace{}
-	mi := &file_btdemo_proto_msgTypes[56]
+	mi := &file_btdemo_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5224,7 +6274,7 @@ func (x *AiTrace) String() string {
 func (*AiTrace) ProtoMessage() {}
 
 func (x *AiTrace) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[56]
+	mi := &file_btdemo_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5237,7 +6287,7 @@ func (x *AiTrace) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AiTrace.ProtoReflect.Descriptor instead.
 func (*AiTrace) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{56}
+	return file_btdemo_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *AiTrace) GetId() int32 {
@@ -5291,7 +6341,7 @@ type Toast struct {
 
 func (x *Toast) Reset() {
 	*x = Toast{}
-	mi := &file_btdemo_proto_msgTypes[57]
+	mi := &file_btdemo_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5303,7 +6353,7 @@ func (x *Toast) String() string {
 func (*Toast) ProtoMessage() {}
 
 func (x *Toast) ProtoReflect() protoreflect.Message {
-	mi := &file_btdemo_proto_msgTypes[57]
+	mi := &file_btdemo_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5316,7 +6366,7 @@ func (x *Toast) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Toast.ProtoReflect.Descriptor instead.
 func (*Toast) Descriptor() ([]byte, []int) {
-	return file_btdemo_proto_rawDescGZIP(), []int{57}
+	return file_btdemo_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *Toast) GetText() string {
@@ -5326,11 +6376,630 @@ func (x *Toast) GetText() string {
 	return ""
 }
 
+type ActiveBoon struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            *string                `protobuf:"bytes,1,opt,name=id" json:"id,omitempty"` // BoonDef.id
+	Stacks        *int32                 `protobuf:"varint,2,opt,name=stacks" json:"stacks,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ActiveBoon) Reset() {
+	*x = ActiveBoon{}
+	mi := &file_btdemo_proto_msgTypes[69]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ActiveBoon) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ActiveBoon) ProtoMessage() {}
+
+func (x *ActiveBoon) ProtoReflect() protoreflect.Message {
+	mi := &file_btdemo_proto_msgTypes[69]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ActiveBoon.ProtoReflect.Descriptor instead.
+func (*ActiveBoon) Descriptor() ([]byte, []int) {
+	return file_btdemo_proto_rawDescGZIP(), []int{69}
+}
+
+func (x *ActiveBoon) GetId() string {
+	if x != nil && x.Id != nil {
+		return *x.Id
+	}
+	return ""
+}
+
+func (x *ActiveBoon) GetStacks() int32 {
+	if x != nil && x.Stacks != nil {
+		return *x.Stacks
+	}
+	return 0
+}
+
+type BoonOffer struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	RoomId         *string                `protobuf:"bytes,1,opt,name=room_id,json=roomId" json:"room_id,omitempty"`                          // room that granted the offer (e.g. "r1", "r0")
+	Choices        []string               `protobuf:"bytes,2,rep,name=choices" json:"choices,omitempty"`                                      // up to 3 BoonDef.id choices
+	GuaranteedRare *bool                  `protobuf:"varint,3,opt,name=guaranteed_rare,json=guaranteedRare" json:"guaranteed_rare,omitempty"` // true when at least one choice is rare or epic
+	SkipShards     *int32                 `protobuf:"varint,4,opt,name=skip_shards,json=skipShards" json:"skip_shards,omitempty"`             // shards awarded if the player skips this offer
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *BoonOffer) Reset() {
+	*x = BoonOffer{}
+	mi := &file_btdemo_proto_msgTypes[70]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BoonOffer) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BoonOffer) ProtoMessage() {}
+
+func (x *BoonOffer) ProtoReflect() protoreflect.Message {
+	mi := &file_btdemo_proto_msgTypes[70]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BoonOffer.ProtoReflect.Descriptor instead.
+func (*BoonOffer) Descriptor() ([]byte, []int) {
+	return file_btdemo_proto_rawDescGZIP(), []int{70}
+}
+
+func (x *BoonOffer) GetRoomId() string {
+	if x != nil && x.RoomId != nil {
+		return *x.RoomId
+	}
+	return ""
+}
+
+func (x *BoonOffer) GetChoices() []string {
+	if x != nil {
+		return x.Choices
+	}
+	return nil
+}
+
+func (x *BoonOffer) GetGuaranteedRare() bool {
+	if x != nil && x.GuaranteedRare != nil {
+		return *x.GuaranteedRare
+	}
+	return false
+}
+
+func (x *BoonOffer) GetSkipShards() int32 {
+	if x != nil && x.SkipShards != nil {
+		return *x.SkipShards
+	}
+	return 0
+}
+
+type ActiveSynergy struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Tag           *string                `protobuf:"bytes,1,opt,name=tag" json:"tag,omitempty"`        // flame | frost | storm | bulwark
+	Stacks        *int32                 `protobuf:"varint,2,opt,name=stacks" json:"stacks,omitempty"` // total boon stacks with this tag
+	Tier          *int32                 `protobuf:"varint,3,opt,name=tier" json:"tier,omitempty"`     // active tier: 0, 2, or 4
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ActiveSynergy) Reset() {
+	*x = ActiveSynergy{}
+	mi := &file_btdemo_proto_msgTypes[71]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ActiveSynergy) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ActiveSynergy) ProtoMessage() {}
+
+func (x *ActiveSynergy) ProtoReflect() protoreflect.Message {
+	mi := &file_btdemo_proto_msgTypes[71]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ActiveSynergy.ProtoReflect.Descriptor instead.
+func (*ActiveSynergy) Descriptor() ([]byte, []int) {
+	return file_btdemo_proto_rawDescGZIP(), []int{71}
+}
+
+func (x *ActiveSynergy) GetTag() string {
+	if x != nil && x.Tag != nil {
+		return *x.Tag
+	}
+	return ""
+}
+
+func (x *ActiveSynergy) GetStacks() int32 {
+	if x != nil && x.Stacks != nil {
+		return *x.Stacks
+	}
+	return 0
+}
+
+func (x *ActiveSynergy) GetTier() int32 {
+	if x != nil && x.Tier != nil {
+		return *x.Tier
+	}
+	return 0
+}
+
+// RunState is the player's current in-dungeon roguelike build and pending boon offer.
+type RunState struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Boons         []*ActiveBoon          `protobuf:"bytes,1,rep,name=boons" json:"boons,omitempty"`
+	Offer         *BoonOffer             `protobuf:"bytes,2,opt,name=offer" json:"offer,omitempty"`
+	Rerolls       *int32                 `protobuf:"varint,3,opt,name=rerolls" json:"rerolls,omitempty"`
+	Synergies     []*ActiveSynergy       `protobuf:"bytes,4,rep,name=synergies" json:"synergies,omitempty"`
+	RunShards     *int32                 `protobuf:"varint,5,opt,name=run_shards,json=runShards" json:"run_shards,omitempty"` // shards accumulated during this run so far
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RunState) Reset() {
+	*x = RunState{}
+	mi := &file_btdemo_proto_msgTypes[72]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RunState) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RunState) ProtoMessage() {}
+
+func (x *RunState) ProtoReflect() protoreflect.Message {
+	mi := &file_btdemo_proto_msgTypes[72]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RunState.ProtoReflect.Descriptor instead.
+func (*RunState) Descriptor() ([]byte, []int) {
+	return file_btdemo_proto_rawDescGZIP(), []int{72}
+}
+
+func (x *RunState) GetBoons() []*ActiveBoon {
+	if x != nil {
+		return x.Boons
+	}
+	return nil
+}
+
+func (x *RunState) GetOffer() *BoonOffer {
+	if x != nil {
+		return x.Offer
+	}
+	return nil
+}
+
+func (x *RunState) GetRerolls() int32 {
+	if x != nil && x.Rerolls != nil {
+		return *x.Rerolls
+	}
+	return 0
+}
+
+func (x *RunState) GetSynergies() []*ActiveSynergy {
+	if x != nil {
+		return x.Synergies
+	}
+	return nil
+}
+
+func (x *RunState) GetRunShards() int32 {
+	if x != nil && x.RunShards != nil {
+		return *x.RunShards
+	}
+	return 0
+}
+
+// RunSummary is sent on boss clear (victory) or after retreating to town.
+type RunSummary struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SceneId       *string                `protobuf:"bytes,1,opt,name=scene_id,json=sceneId" json:"scene_id,omitempty"`
+	SceneName     *string                `protobuf:"bytes,2,opt,name=scene_name,json=sceneName" json:"scene_name,omitempty"`
+	Tier          *int32                 `protobuf:"varint,3,opt,name=tier" json:"tier,omitempty"`
+	Victory       *bool                  `protobuf:"varint,4,opt,name=victory" json:"victory,omitempty"`
+	DurationMs    *int32                 `protobuf:"varint,5,opt,name=duration_ms,json=durationMs" json:"duration_ms,omitempty"` // run duration in ms
+	Kills         *int32                 `protobuf:"varint,6,opt,name=kills" json:"kills,omitempty"`
+	Deaths        *int32                 `protobuf:"varint,7,opt,name=deaths" json:"deaths,omitempty"`
+	RoomsCleared  *int32                 `protobuf:"varint,8,opt,name=rooms_cleared,json=roomsCleared" json:"rooms_cleared,omitempty"`
+	RoomsTotal    *int32                 `protobuf:"varint,9,opt,name=rooms_total,json=roomsTotal" json:"rooms_total,omitempty"`
+	ShardsEarned  *int32                 `protobuf:"varint,10,opt,name=shards_earned,json=shardsEarned" json:"shards_earned,omitempty"`
+	FirstClear    *bool                  `protobuf:"varint,11,opt,name=first_clear,json=firstClear" json:"first_clear,omitempty"`
+	NewRecord     *bool                  `protobuf:"varint,12,opt,name=new_record,json=newRecord" json:"new_record,omitempty"`
+	Boons         []*ActiveBoon          `protobuf:"bytes,13,rep,name=boons" json:"boons,omitempty"`
+	CanContinue   *bool                  `protobuf:"varint,14,opt,name=can_continue,json=canContinue" json:"can_continue,omitempty"` // true on victory so player can still walk out through r7
+	TotalShards   *int32                 `protobuf:"varint,15,opt,name=total_shards,json=totalShards" json:"total_shards,omitempty"` // player's total shards after awarding shards_earned
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RunSummary) Reset() {
+	*x = RunSummary{}
+	mi := &file_btdemo_proto_msgTypes[73]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RunSummary) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RunSummary) ProtoMessage() {}
+
+func (x *RunSummary) ProtoReflect() protoreflect.Message {
+	mi := &file_btdemo_proto_msgTypes[73]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RunSummary.ProtoReflect.Descriptor instead.
+func (*RunSummary) Descriptor() ([]byte, []int) {
+	return file_btdemo_proto_rawDescGZIP(), []int{73}
+}
+
+func (x *RunSummary) GetSceneId() string {
+	if x != nil && x.SceneId != nil {
+		return *x.SceneId
+	}
+	return ""
+}
+
+func (x *RunSummary) GetSceneName() string {
+	if x != nil && x.SceneName != nil {
+		return *x.SceneName
+	}
+	return ""
+}
+
+func (x *RunSummary) GetTier() int32 {
+	if x != nil && x.Tier != nil {
+		return *x.Tier
+	}
+	return 0
+}
+
+func (x *RunSummary) GetVictory() bool {
+	if x != nil && x.Victory != nil {
+		return *x.Victory
+	}
+	return false
+}
+
+func (x *RunSummary) GetDurationMs() int32 {
+	if x != nil && x.DurationMs != nil {
+		return *x.DurationMs
+	}
+	return 0
+}
+
+func (x *RunSummary) GetKills() int32 {
+	if x != nil && x.Kills != nil {
+		return *x.Kills
+	}
+	return 0
+}
+
+func (x *RunSummary) GetDeaths() int32 {
+	if x != nil && x.Deaths != nil {
+		return *x.Deaths
+	}
+	return 0
+}
+
+func (x *RunSummary) GetRoomsCleared() int32 {
+	if x != nil && x.RoomsCleared != nil {
+		return *x.RoomsCleared
+	}
+	return 0
+}
+
+func (x *RunSummary) GetRoomsTotal() int32 {
+	if x != nil && x.RoomsTotal != nil {
+		return *x.RoomsTotal
+	}
+	return 0
+}
+
+func (x *RunSummary) GetShardsEarned() int32 {
+	if x != nil && x.ShardsEarned != nil {
+		return *x.ShardsEarned
+	}
+	return 0
+}
+
+func (x *RunSummary) GetFirstClear() bool {
+	if x != nil && x.FirstClear != nil {
+		return *x.FirstClear
+	}
+	return false
+}
+
+func (x *RunSummary) GetNewRecord() bool {
+	if x != nil && x.NewRecord != nil {
+		return *x.NewRecord
+	}
+	return false
+}
+
+func (x *RunSummary) GetBoons() []*ActiveBoon {
+	if x != nil {
+		return x.Boons
+	}
+	return nil
+}
+
+func (x *RunSummary) GetCanContinue() bool {
+	if x != nil && x.CanContinue != nil {
+		return *x.CanContinue
+	}
+	return false
+}
+
+func (x *RunSummary) GetTotalShards() int32 {
+	if x != nil && x.TotalShards != nil {
+		return *x.TotalShards
+	}
+	return 0
+}
+
+type TalentRank struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            *string                `protobuf:"bytes,1,opt,name=id" json:"id,omitempty"` // TalentDef.id
+	Rank          *int32                 `protobuf:"varint,2,opt,name=rank" json:"rank,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TalentRank) Reset() {
+	*x = TalentRank{}
+	mi := &file_btdemo_proto_msgTypes[74]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TalentRank) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TalentRank) ProtoMessage() {}
+
+func (x *TalentRank) ProtoReflect() protoreflect.Message {
+	mi := &file_btdemo_proto_msgTypes[74]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TalentRank.ProtoReflect.Descriptor instead.
+func (*TalentRank) Descriptor() ([]byte, []int) {
+	return file_btdemo_proto_rawDescGZIP(), []int{74}
+}
+
+func (x *TalentRank) GetId() string {
+	if x != nil && x.Id != nil {
+		return *x.Id
+	}
+	return ""
+}
+
+func (x *TalentRank) GetRank() int32 {
+	if x != nil && x.Rank != nil {
+		return *x.Rank
+	}
+	return 0
+}
+
+type DungeonRecord struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SceneId       *string                `protobuf:"bytes,1,opt,name=scene_id,json=sceneId" json:"scene_id,omitempty"`
+	Clears        *int32                 `protobuf:"varint,2,opt,name=clears" json:"clears,omitempty"`
+	Attempts      *int32                 `protobuf:"varint,3,opt,name=attempts" json:"attempts,omitempty"`
+	BestTimeMs    *int32                 `protobuf:"varint,4,opt,name=best_time_ms,json=bestTimeMs" json:"best_time_ms,omitempty"` // fastest clear duration in ms (0 = never cleared)
+	BestKills     *int32                 `protobuf:"varint,5,opt,name=best_kills,json=bestKills" json:"best_kills,omitempty"`
+	BestTier      *int32                 `protobuf:"varint,6,opt,name=best_tier,json=bestTier" json:"best_tier,omitempty"`
+	UnlockedTier  *int32                 `protobuf:"varint,7,opt,name=unlocked_tier,json=unlockedTier" json:"unlocked_tier,omitempty"` // highest unlocked difficulty tier (0..2)
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DungeonRecord) Reset() {
+	*x = DungeonRecord{}
+	mi := &file_btdemo_proto_msgTypes[75]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DungeonRecord) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DungeonRecord) ProtoMessage() {}
+
+func (x *DungeonRecord) ProtoReflect() protoreflect.Message {
+	mi := &file_btdemo_proto_msgTypes[75]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DungeonRecord.ProtoReflect.Descriptor instead.
+func (*DungeonRecord) Descriptor() ([]byte, []int) {
+	return file_btdemo_proto_rawDescGZIP(), []int{75}
+}
+
+func (x *DungeonRecord) GetSceneId() string {
+	if x != nil && x.SceneId != nil {
+		return *x.SceneId
+	}
+	return ""
+}
+
+func (x *DungeonRecord) GetClears() int32 {
+	if x != nil && x.Clears != nil {
+		return *x.Clears
+	}
+	return 0
+}
+
+func (x *DungeonRecord) GetAttempts() int32 {
+	if x != nil && x.Attempts != nil {
+		return *x.Attempts
+	}
+	return 0
+}
+
+func (x *DungeonRecord) GetBestTimeMs() int32 {
+	if x != nil && x.BestTimeMs != nil {
+		return *x.BestTimeMs
+	}
+	return 0
+}
+
+func (x *DungeonRecord) GetBestKills() int32 {
+	if x != nil && x.BestKills != nil {
+		return *x.BestKills
+	}
+	return 0
+}
+
+func (x *DungeonRecord) GetBestTier() int32 {
+	if x != nil && x.BestTier != nil {
+		return *x.BestTier
+	}
+	return 0
+}
+
+func (x *DungeonRecord) GetUnlockedTier() int32 {
+	if x != nil && x.UnlockedTier != nil {
+		return *x.UnlockedTier
+	}
+	return 0
+}
+
+// MetaState is the player's persistent session meta progression (soul shards, talents, records).
+type MetaState struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Shards        *int32                 `protobuf:"varint,1,opt,name=shards" json:"shards,omitempty"`
+	Talents       []*TalentRank          `protobuf:"bytes,2,rep,name=talents" json:"talents,omitempty"`
+	Records       []*DungeonRecord       `protobuf:"bytes,3,rep,name=records" json:"records,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MetaState) Reset() {
+	*x = MetaState{}
+	mi := &file_btdemo_proto_msgTypes[76]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MetaState) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MetaState) ProtoMessage() {}
+
+func (x *MetaState) ProtoReflect() protoreflect.Message {
+	mi := &file_btdemo_proto_msgTypes[76]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MetaState.ProtoReflect.Descriptor instead.
+func (*MetaState) Descriptor() ([]byte, []int) {
+	return file_btdemo_proto_rawDescGZIP(), []int{76}
+}
+
+func (x *MetaState) GetShards() int32 {
+	if x != nil && x.Shards != nil {
+		return *x.Shards
+	}
+	return 0
+}
+
+func (x *MetaState) GetTalents() []*TalentRank {
+	if x != nil {
+		return x.Talents
+	}
+	return nil
+}
+
+func (x *MetaState) GetRecords() []*DungeonRecord {
+	if x != nil {
+		return x.Records
+	}
+	return nil
+}
+
 var File_btdemo_proto protoreflect.FileDescriptor
 
 const file_btdemo_proto_rawDesc = "" +
 	"\n" +
-	"\fbtdemo.proto\x12\x06btdemo\"\xa6\x04\n" +
+	"\fbtdemo.proto\x12\x06btdemo\"\xb3\a\n" +
 	"\tClientMsg\x12\"\n" +
 	"\x04move\x18\x01 \x01(\v2\f.btdemo.MoveH\x00R\x04move\x12+\n" +
 	"\x06target\x18\x02 \x01(\v2\x11.btdemo.SetTargetH\x00R\x06target\x12\"\n" +
@@ -5346,8 +7015,35 @@ const file_btdemo_proto_rawDesc = "" +
 	"\x05hello\x18\v \x01(\v2\r.btdemo.HelloH\x00R\x05hello\x12%\n" +
 	"\x05lines\x18\f \x01(\v2\r.btdemo.LinesH\x00R\x05lines\x125\n" +
 	"\vswitch_line\x18\r \x01(\v2\x12.btdemo.SwitchLineH\x00R\n" +
-	"switchLineB\x05\n" +
-	"\x03msg\"\a\n" +
+	"switchLine\x12A\n" +
+	"\x0finteract_portal\x18\x0e \x01(\v2\x16.btdemo.InteractPortalH\x00R\x0einteractPortal\x12;\n" +
+	"\renter_dungeon\x18\x0f \x01(\v2\x14.btdemo.EnterDungeonH\x00R\fenterDungeon\x125\n" +
+	"\vreturn_town\x18\x10 \x01(\v2\x12.btdemo.ReturnTownH\x00R\n" +
+	"returnTown\x12/\n" +
+	"\tpick_boon\x18\x11 \x01(\v2\x10.btdemo.PickBoonH\x00R\bpickBoon\x125\n" +
+	"\vreroll_boon\x18\x12 \x01(\v2\x12.btdemo.RerollBoonH\x00R\n" +
+	"rerollBoon\x122\n" +
+	"\n" +
+	"buy_talent\x18\x13 \x01(\v2\x11.btdemo.BuyTalentH\x00R\tbuyTalent\x128\n" +
+	"\fsalvage_item\x18\x14 \x01(\v2\x13.btdemo.SalvageItemH\x00R\vsalvageItemB\x05\n" +
+	"\x03msg\" \n" +
+	"\x0eInteractPortal\x12\x0e\n" +
+	"\x02to\x18\x01 \x01(\tR\x02to\"8\n" +
+	"\fEnterDungeon\x12\x14\n" +
+	"\x05scene\x18\x01 \x01(\tR\x05scene\x12\x12\n" +
+	"\x04tier\x18\x02 \x01(\x05R\x04tier\"\"\n" +
+	"\n" +
+	"ReturnTown\x12\x14\n" +
+	"\x05retry\x18\x01 \x01(\bR\x05retry\"7\n" +
+	"\bPickBoon\x12\x17\n" +
+	"\aboon_id\x18\x01 \x01(\tR\x06boonId\x12\x12\n" +
+	"\x04skip\x18\x02 \x01(\bR\x04skip\"\f\n" +
+	"\n" +
+	"RerollBoon\"(\n" +
+	"\tBuyTalent\x12\x1b\n" +
+	"\ttalent_id\x18\x01 \x01(\tR\btalentId\"\x1f\n" +
+	"\vSalvageItem\x12\x10\n" +
+	"\x03uid\x18\x01 \x01(\x05R\x03uid\"\a\n" +
 	"\x05Lines\" \n" +
 	"\n" +
 	"SwitchLine\x12\x12\n" +
@@ -5382,7 +7078,7 @@ const file_btdemo_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x02(\x05R\x02id\"B\n" +
 	"\x05Frame\x12\x12\n" +
 	"\x04time\x18\x01 \x02(\x03R\x04time\x12%\n" +
-	"\x04msgs\x18\x02 \x03(\v2\x11.btdemo.ServerMsgR\x04msgs\"\x9b\x05\n" +
+	"\x04msgs\x18\x02 \x03(\v2\x11.btdemo.ServerMsgR\x04msgs\"\x9a\x06\n" +
 	"\tServerMsg\x12+\n" +
 	"\awelcome\x18\x01 \x01(\v2\x0f.btdemo.WelcomeH\x00R\awelcome\x12%\n" +
 	"\x05enter\x18\x02 \x01(\v2\r.btdemo.EnterH\x00R\x05enter\x12%\n" +
@@ -5400,7 +7096,10 @@ const file_btdemo_proto_rawDesc = "" +
 	"pet_status\x18\b \x01(\v2\x11.btdemo.PetStatusH\x00R\tpetStatus\x12(\n" +
 	"\x05lines\x18\x0e \x01(\v2\x10.btdemo.LineListH\x00R\x05lines\x12(\n" +
 	"\x06travel\x18\x0f \x01(\v2\x0e.btdemo.TravelH\x00R\x06travel\x12*\n" +
-	"\x05level\x18\x10 \x01(\v2\x12.btdemo.LevelStateH\x00R\x05levelB\x05\n" +
+	"\x05level\x18\x10 \x01(\v2\x12.btdemo.LevelStateH\x00R\x05level\x12$\n" +
+	"\x03run\x18\x11 \x01(\v2\x10.btdemo.RunStateH\x00R\x03run\x12.\n" +
+	"\asummary\x18\x12 \x01(\v2\x12.btdemo.RunSummaryH\x00R\asummary\x12'\n" +
+	"\x04meta\x18\x13 \x01(\v2\x11.btdemo.MetaStateH\x00R\x04metaB\x05\n" +
 	"\x03msgJ\x04\b\x04\x10\x05\"b\n" +
 	"\bLineList\x12\x14\n" +
 	"\x05scene\x18\x01 \x02(\tR\x05scene\x12\x18\n" +
@@ -5410,9 +7109,13 @@ const file_btdemo_proto_rawDesc = "" +
 	"\x04line\x18\x01 \x02(\x05R\x04line\x12\x18\n" +
 	"\aplayers\x18\x02 \x02(\x05R\aplayers\x12\x12\n" +
 	"\x04soft\x18\x03 \x02(\x05R\x04soft\x12\x12\n" +
-	"\x04hard\x18\x04 \x02(\x05R\x04hard\"\x1e\n" +
+	"\x04hard\x18\x04 \x02(\x05R\x04hard\"\x87\x01\n" +
 	"\x06Travel\x12\x14\n" +
-	"\x05scene\x18\x01 \x02(\tR\x05scene\"p\n" +
+	"\x05scene\x18\x01 \x02(\tR\x05scene\x12\x19\n" +
+	"\bscene_id\x18\x02 \x01(\tR\asceneId\x12\x1a\n" +
+	"\bsubtitle\x18\x03 \x01(\tR\bsubtitle\x12\x16\n" +
+	"\x06reason\x18\x04 \x01(\tR\x06reason\x12\x18\n" +
+	"\adungeon\x18\x05 \x01(\bR\adungeon\"p\n" +
 	"\tPetStatus\x12\x10\n" +
 	"\x03pet\x18\x01 \x01(\tR\x03pet\x12\x16\n" +
 	"\x06entity\x18\x02 \x01(\x05R\x06entity\x12\x1d\n" +
@@ -5478,7 +7181,7 @@ const file_btdemo_proto_rawDesc = "" +
 	"\x04name\x18\x02 \x02(\tR\x04name\x12\x12\n" +
 	"\x04desc\x18\x03 \x01(\tR\x04desc\x12\x14\n" +
 	"\x05color\x18\x04 \x01(\tR\x05color\x12\x16\n" +
-	"\x06unlock\x18\x05 \x01(\tR\x06unlock\"\xe3\x03\n" +
+	"\x06unlock\x18\x05 \x01(\tR\x06unlock\"\x99\x05\n" +
 	"\aWelcome\x12\x0e\n" +
 	"\x02id\x18\x01 \x02(\x05R\x02id\x12\x13\n" +
 	"\x05map_w\x18\x02 \x02(\x05R\x04mapW\x12\x13\n" +
@@ -5495,7 +7198,47 @@ const file_btdemo_proto_rawDesc = "" +
 	"\x04pets\x18\r \x03(\v2\x0f.btdemo.PetInfoR\x04pets\x12\x14\n" +
 	"\x05token\x18\x0e \x01(\tR\x05token\x12\x18\n" +
 	"\aresumed\x18\x0f \x01(\bR\aresumed\x12'\n" +
-	"\x05scene\x18\x10 \x01(\v2\x11.btdemo.SceneInfoR\x05sceneJ\x04\b\x06\x10\a\"\xed\x01\n" +
+	"\x05scene\x18\x10 \x01(\v2\x11.btdemo.SceneInfoR\x05scene\x12%\n" +
+	"\x05boons\x18\x11 \x03(\v2\x0f.btdemo.BoonDefR\x05boons\x12+\n" +
+	"\atalents\x18\x12 \x03(\v2\x11.btdemo.TalentDefR\atalents\x12.\n" +
+	"\bdungeons\x18\x13 \x03(\v2\x12.btdemo.DungeonDefR\bdungeons\x120\n" +
+	"\tsynergies\x18\x14 \x03(\v2\x12.btdemo.SynergyDefR\tsynergiesJ\x04\b\x06\x10\a\"\xbf\x01\n" +
+	"\aBoonDef\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
+	"\x04desc\x18\x03 \x01(\tR\x04desc\x12\x10\n" +
+	"\x03tag\x18\x04 \x01(\tR\x03tag\x12\x16\n" +
+	"\x06rarity\x18\x05 \x01(\tR\x06rarity\x12\x1b\n" +
+	"\tmax_stack\x18\x06 \x01(\x05R\bmaxStack\x12\x16\n" +
+	"\x06cursed\x18\a \x01(\bR\x06cursed\x12\x1d\n" +
+	"\n" +
+	"stats_hint\x18\b \x01(\tR\tstatsHint\"\x93\x01\n" +
+	"\tTalentDef\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
+	"\x04desc\x18\x03 \x01(\tR\x04desc\x12\x19\n" +
+	"\bmax_rank\x18\x04 \x01(\x05R\amaxRank\x12\x14\n" +
+	"\x05costs\x18\x05 \x03(\x05R\x05costs\x12\x1d\n" +
+	"\n" +
+	"value_hint\x18\x06 \x01(\tR\tvalueHint\"\xcd\x01\n" +
+	"\n" +
+	"DungeonDef\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
+	"\x04desc\x18\x03 \x01(\tR\x04desc\x12\x1b\n" +
+	"\trec_level\x18\x04 \x01(\x05R\brecLevel\x12\x14\n" +
+	"\x05rooms\x18\x05 \x01(\x05R\x05rooms\x12\x1b\n" +
+	"\tboss_name\x18\x06 \x01(\tR\bbossName\x12!\n" +
+	"\fshard_reward\x18\a \x01(\x05R\vshardReward\x12\x14\n" +
+	"\x05skins\x18\b \x03(\tR\x05skins\"p\n" +
+	"\n" +
+	"SynergyDef\x12\x10\n" +
+	"\x03tag\x18\x01 \x01(\tR\x03tag\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1d\n" +
+	"\n" +
+	"tier2_desc\x18\x03 \x01(\tR\ttier2Desc\x12\x1d\n" +
+	"\n" +
+	"tier4_desc\x18\x04 \x01(\tR\ttier4Desc\"\xb1\x02\n" +
 	"\tSceneInfo\x12\x0e\n" +
 	"\x02id\x18\x01 \x02(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x02(\tR\x04name\x12\x12\n" +
@@ -5504,7 +7247,11 @@ const file_btdemo_proto_rawDesc = "" +
 	"\aportals\x18\x05 \x03(\v2\x12.btdemo.PortalInfoR\aportals\x12\x18\n" +
 	"\adungeon\x18\x06 \x01(\bR\adungeon\x12&\n" +
 	"\x05rooms\x18\a \x03(\v2\x10.btdemo.RoomInfoR\x05rooms\x12&\n" +
-	"\x05gates\x18\b \x03(\v2\x10.btdemo.GateInfoR\x05gates\"\xbc\x01\n" +
+	"\x05gates\x18\b \x03(\v2\x10.btdemo.GateInfoR\x05gates\x12\x12\n" +
+	"\x04town\x18\t \x01(\bR\x04town\x12\x12\n" +
+	"\x04tier\x18\n" +
+	" \x01(\x05R\x04tier\x12\x1a\n" +
+	"\bsubtitle\x18\v \x01(\tR\bsubtitle\"\xef\x01\n" +
 	"\bRoomInfo\x12\x0e\n" +
 	"\x02id\x18\x01 \x02(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x02(\tR\x05title\x12\f\n" +
@@ -5516,7 +7263,10 @@ const file_btdemo_proto_rawDesc = "" +
 	"\x06reward\x18\b \x01(\tR\x06reward\x12\x12\n" +
 	"\x04dark\x18\t \x01(\bR\x04dark\x12\x10\n" +
 	"\x03key\x18\n" +
-	" \x01(\tR\x03key\"\x88\x01\n" +
+	" \x01(\tR\x03key\x12\x12\n" +
+	"\x04boss\x18\v \x01(\bR\x04boss\x12\x1d\n" +
+	"\n" +
+	"boon_offer\x18\f \x01(\bR\tboonOffer\"\xa9\x01\n" +
 	"\bGateInfo\x12\x0e\n" +
 	"\x02id\x18\x01 \x02(\tR\x02id\x12\f\n" +
 	"\x01x\x18\x02 \x02(\x05R\x01x\x12\f\n" +
@@ -5525,23 +7275,39 @@ const file_btdemo_proto_rawDesc = "" +
 	"\x01h\x18\x05 \x02(\x05R\x01h\x12\x0e\n" +
 	"\x02to\x18\x06 \x01(\tR\x02to\x12\x10\n" +
 	"\x03key\x18\a \x01(\tR\x03key\x12\x12\n" +
-	"\x04bare\x18\b \x01(\bR\x04bare\"]\n" +
+	"\x04bare\x18\b \x01(\bR\x04bare\x12\x1f\n" +
+	"\vreward_hint\x18\t \x01(\tR\n" +
+	"rewardHint\"\xa1\x02\n" +
 	"\n" +
 	"LevelState\x12'\n" +
 	"\x05rooms\x18\x01 \x03(\v2\x11.btdemo.RoomStateR\x05rooms\x12\x12\n" +
 	"\x04open\x18\x02 \x03(\tR\x04open\x12\x12\n" +
-	"\x04keys\x18\x03 \x03(\tR\x04keys\"X\n" +
+	"\x04keys\x18\x03 \x03(\tR\x04keys\x12\x1b\n" +
+	"\trun_phase\x18\x04 \x01(\tR\brunPhase\x12\x14\n" +
+	"\x05kills\x18\x05 \x01(\x05R\x05kills\x12\x16\n" +
+	"\x06deaths\x18\x06 \x01(\x05R\x06deaths\x12#\n" +
+	"\rrooms_cleared\x18\a \x01(\x05R\froomsCleared\x12\x1f\n" +
+	"\vrooms_total\x18\b \x01(\x05R\n" +
+	"roomsTotal\x12\x1d\n" +
+	"\n" +
+	"started_at\x18\t \x01(\x03R\tstartedAt\x12\x12\n" +
+	"\x04tier\x18\n" +
+	" \x01(\x05R\x04tier\"X\n" +
 	"\tRoomState\x12\x0e\n" +
 	"\x02id\x18\x01 \x02(\tR\x02id\x12'\n" +
 	"\x05phase\x18\x02 \x02(\x0e2\x11.btdemo.RoomPhaseR\x05phase\x12\x12\n" +
-	"\x04wave\x18\x03 \x01(\x05R\x04wave\"_\n" +
+	"\x04wave\x18\x03 \x01(\x05R\x04wave\"\xb3\x01\n" +
 	"\n" +
 	"PortalInfo\x12\f\n" +
 	"\x01x\x18\x01 \x02(\x05R\x01x\x12\f\n" +
 	"\x01y\x18\x02 \x02(\x05R\x01y\x12\f\n" +
 	"\x01r\x18\x03 \x02(\x05R\x01r\x12\x0e\n" +
 	"\x02to\x18\x04 \x02(\tR\x02to\x12\x17\n" +
-	"\ato_name\x18\x05 \x02(\tR\x06toName\"\x85\x01\n" +
+	"\ato_name\x18\x05 \x02(\tR\x06toName\x12\x0e\n" +
+	"\x02id\x18\x06 \x01(\tR\x02id\x12\x12\n" +
+	"\x04kind\x18\a \x01(\tR\x04kind\x12\x18\n" +
+	"\aconfirm\x18\b \x01(\bR\aconfirm\x12\x14\n" +
+	"\x05dwell\x18\t \x01(\x05R\x05dwell\"\x85\x01\n" +
 	"\bObstacle\x12+\n" +
 	"\x05shape\x18\x01 \x02(\x0e2\x15.btdemo.ObstacleShapeR\x05shape\x12\x0e\n" +
 	"\x02ax\x18\x02 \x02(\x05R\x02ax\x12\x0e\n" +
@@ -5638,7 +7404,7 @@ const file_btdemo_proto_rawDesc = "" +
 	"\bready_at\x18\x02 \x02(\x03R\areadyAt\"4\n" +
 	"\bBuffInfo\x12\x12\n" +
 	"\x04name\x18\x01 \x02(\tR\x04name\x12\x14\n" +
-	"\x05until\x18\x02 \x02(\x03R\x05until\"\x85\x03\n" +
+	"\x05until\x18\x02 \x02(\x03R\x05until\"\xa0\x03\n" +
 	"\bSelfInfo\x12\x0e\n" +
 	"\x02lv\x18\x01 \x01(\x05R\x02lv\x12\x10\n" +
 	"\x03exp\x18\x02 \x01(\x05R\x03exp\x12\x12\n" +
@@ -5655,7 +7421,8 @@ const file_btdemo_proto_rawDesc = "" +
 	"\acds_set\x18\v \x01(\bR\x06cdsSet\x12\x1b\n" +
 	"\tbuffs_set\x18\f \x01(\bR\bbuffsSet\x12\x14\n" +
 	"\x05skins\x18\r \x03(\tR\x05skins\x12\x1b\n" +
-	"\tskins_set\x18\x0e \x01(\bR\bskinsSet\".\n" +
+	"\tskins_set\x18\x0e \x01(\bR\bskinsSet\x12\x19\n" +
+	"\bcan_pick\x18\x0f \x01(\bR\acanPick\".\n" +
 	"\bZoneList\x12\"\n" +
 	"\x05zones\x18\x01 \x03(\v2\f.btdemo.ZoneR\x05zones\"\xf6\x01\n" +
 	"\x04Zone\x12\x0e\n" +
@@ -5727,7 +7494,69 @@ const file_btdemo_proto_rawDesc = "" +
 	"\x04path\x18\x05 \x03(\x05R\x04path\x12#\n" +
 	"\x03def\x18\x06 \x01(\v2\x11.btdemo.AiTreeDefR\x03def\"\x1b\n" +
 	"\x05Toast\x12\x12\n" +
-	"\x04text\x18\x01 \x02(\tR\x04text*L\n" +
+	"\x04text\x18\x01 \x02(\tR\x04text\"4\n" +
+	"\n" +
+	"ActiveBoon\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
+	"\x06stacks\x18\x02 \x01(\x05R\x06stacks\"\x88\x01\n" +
+	"\tBoonOffer\x12\x17\n" +
+	"\aroom_id\x18\x01 \x01(\tR\x06roomId\x12\x18\n" +
+	"\achoices\x18\x02 \x03(\tR\achoices\x12'\n" +
+	"\x0fguaranteed_rare\x18\x03 \x01(\bR\x0eguaranteedRare\x12\x1f\n" +
+	"\vskip_shards\x18\x04 \x01(\x05R\n" +
+	"skipShards\"M\n" +
+	"\rActiveSynergy\x12\x10\n" +
+	"\x03tag\x18\x01 \x01(\tR\x03tag\x12\x16\n" +
+	"\x06stacks\x18\x02 \x01(\x05R\x06stacks\x12\x12\n" +
+	"\x04tier\x18\x03 \x01(\x05R\x04tier\"\xcb\x01\n" +
+	"\bRunState\x12(\n" +
+	"\x05boons\x18\x01 \x03(\v2\x12.btdemo.ActiveBoonR\x05boons\x12'\n" +
+	"\x05offer\x18\x02 \x01(\v2\x11.btdemo.BoonOfferR\x05offer\x12\x18\n" +
+	"\arerolls\x18\x03 \x01(\x05R\arerolls\x123\n" +
+	"\tsynergies\x18\x04 \x03(\v2\x15.btdemo.ActiveSynergyR\tsynergies\x12\x1d\n" +
+	"\n" +
+	"run_shards\x18\x05 \x01(\x05R\trunShards\"\xde\x03\n" +
+	"\n" +
+	"RunSummary\x12\x19\n" +
+	"\bscene_id\x18\x01 \x01(\tR\asceneId\x12\x1d\n" +
+	"\n" +
+	"scene_name\x18\x02 \x01(\tR\tsceneName\x12\x12\n" +
+	"\x04tier\x18\x03 \x01(\x05R\x04tier\x12\x18\n" +
+	"\avictory\x18\x04 \x01(\bR\avictory\x12\x1f\n" +
+	"\vduration_ms\x18\x05 \x01(\x05R\n" +
+	"durationMs\x12\x14\n" +
+	"\x05kills\x18\x06 \x01(\x05R\x05kills\x12\x16\n" +
+	"\x06deaths\x18\a \x01(\x05R\x06deaths\x12#\n" +
+	"\rrooms_cleared\x18\b \x01(\x05R\froomsCleared\x12\x1f\n" +
+	"\vrooms_total\x18\t \x01(\x05R\n" +
+	"roomsTotal\x12#\n" +
+	"\rshards_earned\x18\n" +
+	" \x01(\x05R\fshardsEarned\x12\x1f\n" +
+	"\vfirst_clear\x18\v \x01(\bR\n" +
+	"firstClear\x12\x1d\n" +
+	"\n" +
+	"new_record\x18\f \x01(\bR\tnewRecord\x12(\n" +
+	"\x05boons\x18\r \x03(\v2\x12.btdemo.ActiveBoonR\x05boons\x12!\n" +
+	"\fcan_continue\x18\x0e \x01(\bR\vcanContinue\x12!\n" +
+	"\ftotal_shards\x18\x0f \x01(\x05R\vtotalShards\"0\n" +
+	"\n" +
+	"TalentRank\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04rank\x18\x02 \x01(\x05R\x04rank\"\xe1\x01\n" +
+	"\rDungeonRecord\x12\x19\n" +
+	"\bscene_id\x18\x01 \x01(\tR\asceneId\x12\x16\n" +
+	"\x06clears\x18\x02 \x01(\x05R\x06clears\x12\x1a\n" +
+	"\battempts\x18\x03 \x01(\x05R\battempts\x12 \n" +
+	"\fbest_time_ms\x18\x04 \x01(\x05R\n" +
+	"bestTimeMs\x12\x1d\n" +
+	"\n" +
+	"best_kills\x18\x05 \x01(\x05R\tbestKills\x12\x1b\n" +
+	"\tbest_tier\x18\x06 \x01(\x05R\bbestTier\x12#\n" +
+	"\runlocked_tier\x18\a \x01(\x05R\funlockedTier\"\x82\x01\n" +
+	"\tMetaState\x12\x16\n" +
+	"\x06shards\x18\x01 \x01(\x05R\x06shards\x12,\n" +
+	"\atalents\x18\x02 \x03(\v2\x12.btdemo.TalentRankR\atalents\x12/\n" +
+	"\arecords\x18\x03 \x03(\v2\x15.btdemo.DungeonRecordR\arecords*L\n" +
 	"\tRoomPhase\x12\r\n" +
 	"\tROOM_IDLE\x10\x00\x12\x0e\n" +
 	"\n" +
@@ -5786,147 +7615,186 @@ func file_btdemo_proto_rawDescGZIP() []byte {
 }
 
 var file_btdemo_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
-var file_btdemo_proto_msgTypes = make([]protoimpl.MessageInfo, 58)
+var file_btdemo_proto_msgTypes = make([]protoimpl.MessageInfo, 77)
 var file_btdemo_proto_goTypes = []any{
-	(RoomPhase)(0),        // 0: btdemo.RoomPhase
-	(ObstacleShape)(0),    // 1: btdemo.ObstacleShape
-	(EntityKind)(0),       // 2: btdemo.EntityKind
-	(EventKind)(0),        // 3: btdemo.EventKind
-	(HitResult)(0),        // 4: btdemo.HitResult
-	(AiStatus)(0),         // 5: btdemo.AiStatus
-	(*ClientMsg)(nil),     // 6: btdemo.ClientMsg
-	(*Lines)(nil),         // 7: btdemo.Lines
-	(*SwitchLine)(nil),    // 8: btdemo.SwitchLine
-	(*Hello)(nil),         // 9: btdemo.Hello
-	(*SetPet)(nil),        // 10: btdemo.SetPet
-	(*Equip)(nil),         // 11: btdemo.Equip
-	(*Unequip)(nil),       // 12: btdemo.Unequip
-	(*SetSkin)(nil),       // 13: btdemo.SetSkin
-	(*Loadout)(nil),       // 14: btdemo.Loadout
-	(*Block)(nil),         // 15: btdemo.Block
-	(*Move)(nil),          // 16: btdemo.Move
-	(*SetTarget)(nil),     // 17: btdemo.SetTarget
-	(*Cast)(nil),          // 18: btdemo.Cast
-	(*Watch)(nil),         // 19: btdemo.Watch
-	(*Frame)(nil),         // 20: btdemo.Frame
-	(*ServerMsg)(nil),     // 21: btdemo.ServerMsg
-	(*LineList)(nil),      // 22: btdemo.LineList
-	(*LineInfo)(nil),      // 23: btdemo.LineInfo
-	(*Travel)(nil),        // 24: btdemo.Travel
-	(*PetStatus)(nil),     // 25: btdemo.PetStatus
-	(*PetInfo)(nil),       // 26: btdemo.PetInfo
-	(*ItemInfo)(nil),      // 27: btdemo.ItemInfo
-	(*ItemStat)(nil),      // 28: btdemo.ItemStat
-	(*ItemSlotted)(nil),   // 29: btdemo.ItemSlotted
-	(*Inventory)(nil),     // 30: btdemo.Inventory
-	(*SkillBar)(nil),      // 31: btdemo.SkillBar
-	(*SkillInfo)(nil),     // 32: btdemo.SkillInfo
-	(*ClassInfo)(nil),     // 33: btdemo.ClassInfo
-	(*SkinInfo)(nil),      // 34: btdemo.SkinInfo
-	(*Welcome)(nil),       // 35: btdemo.Welcome
-	(*SceneInfo)(nil),     // 36: btdemo.SceneInfo
-	(*RoomInfo)(nil),      // 37: btdemo.RoomInfo
-	(*GateInfo)(nil),      // 38: btdemo.GateInfo
-	(*LevelState)(nil),    // 39: btdemo.LevelState
-	(*RoomState)(nil),     // 40: btdemo.RoomState
-	(*PortalInfo)(nil),    // 41: btdemo.PortalInfo
-	(*Obstacle)(nil),      // 42: btdemo.Obstacle
-	(*EntityInfo)(nil),    // 43: btdemo.EntityInfo
-	(*Enter)(nil),         // 44: btdemo.Enter
-	(*Leave)(nil),         // 45: btdemo.Leave
-	(*EntityState)(nil),   // 46: btdemo.EntityState
-	(*Event)(nil),         // 47: btdemo.Event
-	(*Attrs)(nil),         // 48: btdemo.Attrs
-	(*Derived)(nil),       // 49: btdemo.Derived
-	(*SkillCooldown)(nil), // 50: btdemo.SkillCooldown
-	(*BuffInfo)(nil),      // 51: btdemo.BuffInfo
-	(*SelfInfo)(nil),      // 52: btdemo.SelfInfo
-	(*ZoneList)(nil),      // 53: btdemo.ZoneList
-	(*Zone)(nil),          // 54: btdemo.Zone
-	(*AiNode)(nil),        // 55: btdemo.AiNode
-	(*AiScore)(nil),       // 56: btdemo.AiScore
-	(*AiCheck)(nil),       // 57: btdemo.AiCheck
-	(*AiTreeDef)(nil),     // 58: btdemo.AiTreeDef
-	(*AiTreeNode)(nil),    // 59: btdemo.AiTreeNode
-	(*AiTick)(nil),        // 60: btdemo.AiTick
-	(*KeyValue)(nil),      // 61: btdemo.KeyValue
-	(*AiTrace)(nil),       // 62: btdemo.AiTrace
-	(*Toast)(nil),         // 63: btdemo.Toast
+	(RoomPhase)(0),         // 0: btdemo.RoomPhase
+	(ObstacleShape)(0),     // 1: btdemo.ObstacleShape
+	(EntityKind)(0),        // 2: btdemo.EntityKind
+	(EventKind)(0),         // 3: btdemo.EventKind
+	(HitResult)(0),         // 4: btdemo.HitResult
+	(AiStatus)(0),          // 5: btdemo.AiStatus
+	(*ClientMsg)(nil),      // 6: btdemo.ClientMsg
+	(*InteractPortal)(nil), // 7: btdemo.InteractPortal
+	(*EnterDungeon)(nil),   // 8: btdemo.EnterDungeon
+	(*ReturnTown)(nil),     // 9: btdemo.ReturnTown
+	(*PickBoon)(nil),       // 10: btdemo.PickBoon
+	(*RerollBoon)(nil),     // 11: btdemo.RerollBoon
+	(*BuyTalent)(nil),      // 12: btdemo.BuyTalent
+	(*SalvageItem)(nil),    // 13: btdemo.SalvageItem
+	(*Lines)(nil),          // 14: btdemo.Lines
+	(*SwitchLine)(nil),     // 15: btdemo.SwitchLine
+	(*Hello)(nil),          // 16: btdemo.Hello
+	(*SetPet)(nil),         // 17: btdemo.SetPet
+	(*Equip)(nil),          // 18: btdemo.Equip
+	(*Unequip)(nil),        // 19: btdemo.Unequip
+	(*SetSkin)(nil),        // 20: btdemo.SetSkin
+	(*Loadout)(nil),        // 21: btdemo.Loadout
+	(*Block)(nil),          // 22: btdemo.Block
+	(*Move)(nil),           // 23: btdemo.Move
+	(*SetTarget)(nil),      // 24: btdemo.SetTarget
+	(*Cast)(nil),           // 25: btdemo.Cast
+	(*Watch)(nil),          // 26: btdemo.Watch
+	(*Frame)(nil),          // 27: btdemo.Frame
+	(*ServerMsg)(nil),      // 28: btdemo.ServerMsg
+	(*LineList)(nil),       // 29: btdemo.LineList
+	(*LineInfo)(nil),       // 30: btdemo.LineInfo
+	(*Travel)(nil),         // 31: btdemo.Travel
+	(*PetStatus)(nil),      // 32: btdemo.PetStatus
+	(*PetInfo)(nil),        // 33: btdemo.PetInfo
+	(*ItemInfo)(nil),       // 34: btdemo.ItemInfo
+	(*ItemStat)(nil),       // 35: btdemo.ItemStat
+	(*ItemSlotted)(nil),    // 36: btdemo.ItemSlotted
+	(*Inventory)(nil),      // 37: btdemo.Inventory
+	(*SkillBar)(nil),       // 38: btdemo.SkillBar
+	(*SkillInfo)(nil),      // 39: btdemo.SkillInfo
+	(*ClassInfo)(nil),      // 40: btdemo.ClassInfo
+	(*SkinInfo)(nil),       // 41: btdemo.SkinInfo
+	(*Welcome)(nil),        // 42: btdemo.Welcome
+	(*BoonDef)(nil),        // 43: btdemo.BoonDef
+	(*TalentDef)(nil),      // 44: btdemo.TalentDef
+	(*DungeonDef)(nil),     // 45: btdemo.DungeonDef
+	(*SynergyDef)(nil),     // 46: btdemo.SynergyDef
+	(*SceneInfo)(nil),      // 47: btdemo.SceneInfo
+	(*RoomInfo)(nil),       // 48: btdemo.RoomInfo
+	(*GateInfo)(nil),       // 49: btdemo.GateInfo
+	(*LevelState)(nil),     // 50: btdemo.LevelState
+	(*RoomState)(nil),      // 51: btdemo.RoomState
+	(*PortalInfo)(nil),     // 52: btdemo.PortalInfo
+	(*Obstacle)(nil),       // 53: btdemo.Obstacle
+	(*EntityInfo)(nil),     // 54: btdemo.EntityInfo
+	(*Enter)(nil),          // 55: btdemo.Enter
+	(*Leave)(nil),          // 56: btdemo.Leave
+	(*EntityState)(nil),    // 57: btdemo.EntityState
+	(*Event)(nil),          // 58: btdemo.Event
+	(*Attrs)(nil),          // 59: btdemo.Attrs
+	(*Derived)(nil),        // 60: btdemo.Derived
+	(*SkillCooldown)(nil),  // 61: btdemo.SkillCooldown
+	(*BuffInfo)(nil),       // 62: btdemo.BuffInfo
+	(*SelfInfo)(nil),       // 63: btdemo.SelfInfo
+	(*ZoneList)(nil),       // 64: btdemo.ZoneList
+	(*Zone)(nil),           // 65: btdemo.Zone
+	(*AiNode)(nil),         // 66: btdemo.AiNode
+	(*AiScore)(nil),        // 67: btdemo.AiScore
+	(*AiCheck)(nil),        // 68: btdemo.AiCheck
+	(*AiTreeDef)(nil),      // 69: btdemo.AiTreeDef
+	(*AiTreeNode)(nil),     // 70: btdemo.AiTreeNode
+	(*AiTick)(nil),         // 71: btdemo.AiTick
+	(*KeyValue)(nil),       // 72: btdemo.KeyValue
+	(*AiTrace)(nil),        // 73: btdemo.AiTrace
+	(*Toast)(nil),          // 74: btdemo.Toast
+	(*ActiveBoon)(nil),     // 75: btdemo.ActiveBoon
+	(*BoonOffer)(nil),      // 76: btdemo.BoonOffer
+	(*ActiveSynergy)(nil),  // 77: btdemo.ActiveSynergy
+	(*RunState)(nil),       // 78: btdemo.RunState
+	(*RunSummary)(nil),     // 79: btdemo.RunSummary
+	(*TalentRank)(nil),     // 80: btdemo.TalentRank
+	(*DungeonRecord)(nil),  // 81: btdemo.DungeonRecord
+	(*MetaState)(nil),      // 82: btdemo.MetaState
 }
 var file_btdemo_proto_depIdxs = []int32{
-	16, // 0: btdemo.ClientMsg.move:type_name -> btdemo.Move
-	17, // 1: btdemo.ClientMsg.target:type_name -> btdemo.SetTarget
-	18, // 2: btdemo.ClientMsg.cast:type_name -> btdemo.Cast
-	19, // 3: btdemo.ClientMsg.watch:type_name -> btdemo.Watch
-	15, // 4: btdemo.ClientMsg.block:type_name -> btdemo.Block
-	14, // 5: btdemo.ClientMsg.loadout:type_name -> btdemo.Loadout
-	11, // 6: btdemo.ClientMsg.equip:type_name -> btdemo.Equip
-	12, // 7: btdemo.ClientMsg.unequip:type_name -> btdemo.Unequip
-	13, // 8: btdemo.ClientMsg.skin:type_name -> btdemo.SetSkin
-	10, // 9: btdemo.ClientMsg.pet:type_name -> btdemo.SetPet
-	9,  // 10: btdemo.ClientMsg.hello:type_name -> btdemo.Hello
-	7,  // 11: btdemo.ClientMsg.lines:type_name -> btdemo.Lines
-	8,  // 12: btdemo.ClientMsg.switch_line:type_name -> btdemo.SwitchLine
-	21, // 13: btdemo.Frame.msgs:type_name -> btdemo.ServerMsg
-	35, // 14: btdemo.ServerMsg.welcome:type_name -> btdemo.Welcome
-	44, // 15: btdemo.ServerMsg.enter:type_name -> btdemo.Enter
-	45, // 16: btdemo.ServerMsg.leave:type_name -> btdemo.Leave
-	46, // 17: btdemo.ServerMsg.state:type_name -> btdemo.EntityState
-	47, // 18: btdemo.ServerMsg.event:type_name -> btdemo.Event
-	52, // 19: btdemo.ServerMsg.self:type_name -> btdemo.SelfInfo
-	53, // 20: btdemo.ServerMsg.zones:type_name -> btdemo.ZoneList
-	62, // 21: btdemo.ServerMsg.ai:type_name -> btdemo.AiTrace
-	63, // 22: btdemo.ServerMsg.toast:type_name -> btdemo.Toast
-	31, // 23: btdemo.ServerMsg.skill_bar:type_name -> btdemo.SkillBar
-	30, // 24: btdemo.ServerMsg.inventory:type_name -> btdemo.Inventory
-	25, // 25: btdemo.ServerMsg.pet_status:type_name -> btdemo.PetStatus
-	22, // 26: btdemo.ServerMsg.lines:type_name -> btdemo.LineList
-	24, // 27: btdemo.ServerMsg.travel:type_name -> btdemo.Travel
-	39, // 28: btdemo.ServerMsg.level:type_name -> btdemo.LevelState
-	23, // 29: btdemo.LineList.lines:type_name -> btdemo.LineInfo
-	28, // 30: btdemo.ItemInfo.stats:type_name -> btdemo.ItemStat
-	29, // 31: btdemo.Inventory.items:type_name -> btdemo.ItemSlotted
-	32, // 32: btdemo.SkillBar.skills:type_name -> btdemo.SkillInfo
-	32, // 33: btdemo.ClassInfo.skills:type_name -> btdemo.SkillInfo
-	32, // 34: btdemo.ClassInfo.pool:type_name -> btdemo.SkillInfo
-	34, // 35: btdemo.ClassInfo.skins:type_name -> btdemo.SkinInfo
-	32, // 36: btdemo.Welcome.skills:type_name -> btdemo.SkillInfo
-	42, // 37: btdemo.Welcome.obstacles:type_name -> btdemo.Obstacle
-	32, // 38: btdemo.Welcome.pool:type_name -> btdemo.SkillInfo
-	33, // 39: btdemo.Welcome.classes:type_name -> btdemo.ClassInfo
-	27, // 40: btdemo.Welcome.items:type_name -> btdemo.ItemInfo
-	26, // 41: btdemo.Welcome.pets:type_name -> btdemo.PetInfo
-	36, // 42: btdemo.Welcome.scene:type_name -> btdemo.SceneInfo
-	41, // 43: btdemo.SceneInfo.portals:type_name -> btdemo.PortalInfo
-	37, // 44: btdemo.SceneInfo.rooms:type_name -> btdemo.RoomInfo
-	38, // 45: btdemo.SceneInfo.gates:type_name -> btdemo.GateInfo
-	40, // 46: btdemo.LevelState.rooms:type_name -> btdemo.RoomState
-	0,  // 47: btdemo.RoomState.phase:type_name -> btdemo.RoomPhase
-	1,  // 48: btdemo.Obstacle.shape:type_name -> btdemo.ObstacleShape
-	2,  // 49: btdemo.EntityInfo.kind:type_name -> btdemo.EntityKind
-	46, // 50: btdemo.EntityInfo.state:type_name -> btdemo.EntityState
-	43, // 51: btdemo.Enter.ents:type_name -> btdemo.EntityInfo
-	3,  // 52: btdemo.Event.kind:type_name -> btdemo.EventKind
-	4,  // 53: btdemo.Event.result:type_name -> btdemo.HitResult
-	48, // 54: btdemo.SelfInfo.base:type_name -> btdemo.Attrs
-	49, // 55: btdemo.SelfInfo.attr:type_name -> btdemo.Derived
-	50, // 56: btdemo.SelfInfo.cds:type_name -> btdemo.SkillCooldown
-	51, // 57: btdemo.SelfInfo.buffs:type_name -> btdemo.BuffInfo
-	54, // 58: btdemo.ZoneList.zones:type_name -> btdemo.Zone
-	5,  // 59: btdemo.AiNode.status:type_name -> btdemo.AiStatus
-	57, // 60: btdemo.AiNode.checks:type_name -> btdemo.AiCheck
-	56, // 61: btdemo.AiNode.scores:type_name -> btdemo.AiScore
-	59, // 62: btdemo.AiTreeDef.nodes:type_name -> btdemo.AiTreeNode
-	61, // 63: btdemo.AiTreeNode.props:type_name -> btdemo.KeyValue
-	55, // 64: btdemo.AiTick.nodes:type_name -> btdemo.AiNode
-	60, // 65: btdemo.AiTrace.ticks:type_name -> btdemo.AiTick
-	61, // 66: btdemo.AiTrace.blackboard:type_name -> btdemo.KeyValue
-	58, // 67: btdemo.AiTrace.def:type_name -> btdemo.AiTreeDef
-	68, // [68:68] is the sub-list for method output_type
-	68, // [68:68] is the sub-list for method input_type
-	68, // [68:68] is the sub-list for extension type_name
-	68, // [68:68] is the sub-list for extension extendee
-	0,  // [0:68] is the sub-list for field type_name
+	23, // 0: btdemo.ClientMsg.move:type_name -> btdemo.Move
+	24, // 1: btdemo.ClientMsg.target:type_name -> btdemo.SetTarget
+	25, // 2: btdemo.ClientMsg.cast:type_name -> btdemo.Cast
+	26, // 3: btdemo.ClientMsg.watch:type_name -> btdemo.Watch
+	22, // 4: btdemo.ClientMsg.block:type_name -> btdemo.Block
+	21, // 5: btdemo.ClientMsg.loadout:type_name -> btdemo.Loadout
+	18, // 6: btdemo.ClientMsg.equip:type_name -> btdemo.Equip
+	19, // 7: btdemo.ClientMsg.unequip:type_name -> btdemo.Unequip
+	20, // 8: btdemo.ClientMsg.skin:type_name -> btdemo.SetSkin
+	17, // 9: btdemo.ClientMsg.pet:type_name -> btdemo.SetPet
+	16, // 10: btdemo.ClientMsg.hello:type_name -> btdemo.Hello
+	14, // 11: btdemo.ClientMsg.lines:type_name -> btdemo.Lines
+	15, // 12: btdemo.ClientMsg.switch_line:type_name -> btdemo.SwitchLine
+	7,  // 13: btdemo.ClientMsg.interact_portal:type_name -> btdemo.InteractPortal
+	8,  // 14: btdemo.ClientMsg.enter_dungeon:type_name -> btdemo.EnterDungeon
+	9,  // 15: btdemo.ClientMsg.return_town:type_name -> btdemo.ReturnTown
+	10, // 16: btdemo.ClientMsg.pick_boon:type_name -> btdemo.PickBoon
+	11, // 17: btdemo.ClientMsg.reroll_boon:type_name -> btdemo.RerollBoon
+	12, // 18: btdemo.ClientMsg.buy_talent:type_name -> btdemo.BuyTalent
+	13, // 19: btdemo.ClientMsg.salvage_item:type_name -> btdemo.SalvageItem
+	28, // 20: btdemo.Frame.msgs:type_name -> btdemo.ServerMsg
+	42, // 21: btdemo.ServerMsg.welcome:type_name -> btdemo.Welcome
+	55, // 22: btdemo.ServerMsg.enter:type_name -> btdemo.Enter
+	56, // 23: btdemo.ServerMsg.leave:type_name -> btdemo.Leave
+	57, // 24: btdemo.ServerMsg.state:type_name -> btdemo.EntityState
+	58, // 25: btdemo.ServerMsg.event:type_name -> btdemo.Event
+	63, // 26: btdemo.ServerMsg.self:type_name -> btdemo.SelfInfo
+	64, // 27: btdemo.ServerMsg.zones:type_name -> btdemo.ZoneList
+	73, // 28: btdemo.ServerMsg.ai:type_name -> btdemo.AiTrace
+	74, // 29: btdemo.ServerMsg.toast:type_name -> btdemo.Toast
+	38, // 30: btdemo.ServerMsg.skill_bar:type_name -> btdemo.SkillBar
+	37, // 31: btdemo.ServerMsg.inventory:type_name -> btdemo.Inventory
+	32, // 32: btdemo.ServerMsg.pet_status:type_name -> btdemo.PetStatus
+	29, // 33: btdemo.ServerMsg.lines:type_name -> btdemo.LineList
+	31, // 34: btdemo.ServerMsg.travel:type_name -> btdemo.Travel
+	50, // 35: btdemo.ServerMsg.level:type_name -> btdemo.LevelState
+	78, // 36: btdemo.ServerMsg.run:type_name -> btdemo.RunState
+	79, // 37: btdemo.ServerMsg.summary:type_name -> btdemo.RunSummary
+	82, // 38: btdemo.ServerMsg.meta:type_name -> btdemo.MetaState
+	30, // 39: btdemo.LineList.lines:type_name -> btdemo.LineInfo
+	35, // 40: btdemo.ItemInfo.stats:type_name -> btdemo.ItemStat
+	36, // 41: btdemo.Inventory.items:type_name -> btdemo.ItemSlotted
+	39, // 42: btdemo.SkillBar.skills:type_name -> btdemo.SkillInfo
+	39, // 43: btdemo.ClassInfo.skills:type_name -> btdemo.SkillInfo
+	39, // 44: btdemo.ClassInfo.pool:type_name -> btdemo.SkillInfo
+	41, // 45: btdemo.ClassInfo.skins:type_name -> btdemo.SkinInfo
+	39, // 46: btdemo.Welcome.skills:type_name -> btdemo.SkillInfo
+	53, // 47: btdemo.Welcome.obstacles:type_name -> btdemo.Obstacle
+	39, // 48: btdemo.Welcome.pool:type_name -> btdemo.SkillInfo
+	40, // 49: btdemo.Welcome.classes:type_name -> btdemo.ClassInfo
+	34, // 50: btdemo.Welcome.items:type_name -> btdemo.ItemInfo
+	33, // 51: btdemo.Welcome.pets:type_name -> btdemo.PetInfo
+	47, // 52: btdemo.Welcome.scene:type_name -> btdemo.SceneInfo
+	43, // 53: btdemo.Welcome.boons:type_name -> btdemo.BoonDef
+	44, // 54: btdemo.Welcome.talents:type_name -> btdemo.TalentDef
+	45, // 55: btdemo.Welcome.dungeons:type_name -> btdemo.DungeonDef
+	46, // 56: btdemo.Welcome.synergies:type_name -> btdemo.SynergyDef
+	52, // 57: btdemo.SceneInfo.portals:type_name -> btdemo.PortalInfo
+	48, // 58: btdemo.SceneInfo.rooms:type_name -> btdemo.RoomInfo
+	49, // 59: btdemo.SceneInfo.gates:type_name -> btdemo.GateInfo
+	51, // 60: btdemo.LevelState.rooms:type_name -> btdemo.RoomState
+	0,  // 61: btdemo.RoomState.phase:type_name -> btdemo.RoomPhase
+	1,  // 62: btdemo.Obstacle.shape:type_name -> btdemo.ObstacleShape
+	2,  // 63: btdemo.EntityInfo.kind:type_name -> btdemo.EntityKind
+	57, // 64: btdemo.EntityInfo.state:type_name -> btdemo.EntityState
+	54, // 65: btdemo.Enter.ents:type_name -> btdemo.EntityInfo
+	3,  // 66: btdemo.Event.kind:type_name -> btdemo.EventKind
+	4,  // 67: btdemo.Event.result:type_name -> btdemo.HitResult
+	59, // 68: btdemo.SelfInfo.base:type_name -> btdemo.Attrs
+	60, // 69: btdemo.SelfInfo.attr:type_name -> btdemo.Derived
+	61, // 70: btdemo.SelfInfo.cds:type_name -> btdemo.SkillCooldown
+	62, // 71: btdemo.SelfInfo.buffs:type_name -> btdemo.BuffInfo
+	65, // 72: btdemo.ZoneList.zones:type_name -> btdemo.Zone
+	5,  // 73: btdemo.AiNode.status:type_name -> btdemo.AiStatus
+	68, // 74: btdemo.AiNode.checks:type_name -> btdemo.AiCheck
+	67, // 75: btdemo.AiNode.scores:type_name -> btdemo.AiScore
+	70, // 76: btdemo.AiTreeDef.nodes:type_name -> btdemo.AiTreeNode
+	72, // 77: btdemo.AiTreeNode.props:type_name -> btdemo.KeyValue
+	66, // 78: btdemo.AiTick.nodes:type_name -> btdemo.AiNode
+	71, // 79: btdemo.AiTrace.ticks:type_name -> btdemo.AiTick
+	72, // 80: btdemo.AiTrace.blackboard:type_name -> btdemo.KeyValue
+	69, // 81: btdemo.AiTrace.def:type_name -> btdemo.AiTreeDef
+	75, // 82: btdemo.RunState.boons:type_name -> btdemo.ActiveBoon
+	76, // 83: btdemo.RunState.offer:type_name -> btdemo.BoonOffer
+	77, // 84: btdemo.RunState.synergies:type_name -> btdemo.ActiveSynergy
+	75, // 85: btdemo.RunSummary.boons:type_name -> btdemo.ActiveBoon
+	80, // 86: btdemo.MetaState.talents:type_name -> btdemo.TalentRank
+	81, // 87: btdemo.MetaState.records:type_name -> btdemo.DungeonRecord
+	88, // [88:88] is the sub-list for method output_type
+	88, // [88:88] is the sub-list for method input_type
+	88, // [88:88] is the sub-list for extension type_name
+	88, // [88:88] is the sub-list for extension extendee
+	0,  // [0:88] is the sub-list for field type_name
 }
 
 func init() { file_btdemo_proto_init() }
@@ -5948,8 +7816,15 @@ func file_btdemo_proto_init() {
 		(*ClientMsg_Hello)(nil),
 		(*ClientMsg_Lines)(nil),
 		(*ClientMsg_SwitchLine)(nil),
+		(*ClientMsg_InteractPortal)(nil),
+		(*ClientMsg_EnterDungeon)(nil),
+		(*ClientMsg_ReturnTown)(nil),
+		(*ClientMsg_PickBoon)(nil),
+		(*ClientMsg_RerollBoon)(nil),
+		(*ClientMsg_BuyTalent)(nil),
+		(*ClientMsg_SalvageItem)(nil),
 	}
-	file_btdemo_proto_msgTypes[15].OneofWrappers = []any{
+	file_btdemo_proto_msgTypes[22].OneofWrappers = []any{
 		(*ServerMsg_Welcome)(nil),
 		(*ServerMsg_Enter)(nil),
 		(*ServerMsg_Leave)(nil),
@@ -5965,6 +7840,9 @@ func file_btdemo_proto_init() {
 		(*ServerMsg_Lines)(nil),
 		(*ServerMsg_Travel)(nil),
 		(*ServerMsg_Level)(nil),
+		(*ServerMsg_Run)(nil),
+		(*ServerMsg_Summary)(nil),
+		(*ServerMsg_Meta)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -5972,7 +7850,7 @@ func file_btdemo_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_btdemo_proto_rawDesc), len(file_btdemo_proto_rawDesc)),
 			NumEnums:      6,
-			NumMessages:   58,
+			NumMessages:   77,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

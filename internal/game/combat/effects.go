@@ -14,20 +14,51 @@ import (
 // 触发时发的事件带 Event.proc = 特效名，客户端据此飘字和放特效。
 // 特效自己造成的伤害走 damage，不再调用 afterHit，所以特效之间不会连锁（反伤不会再被反伤）。
 
-// afterHit 在技能 skill 的一次命中（没被免疫）结算完之后，触发攻击者 src 和受击者 dst 的装备特效。
+// afterHit 在技能 skill 的一次命中（没被免疫）结算完之后，触发攻击者 src 和受击者 dst 的装备与祝福特效。
 func (sys *System) afterHit(src, dst *core.Entity, skill *config.Skill, result damageResult) {
+	srcMods := sys.boonMods(src)
 	// 攻击者的特效
 	if result.taken > 0 && src.Alive() {
 		for _, effect := range src.Effects(config.EffectLifesteal) {
 			sys.heal(src, config.ScaleBasisPoints(result.taken, effect.Pct), config.EffectLifesteal)
 		}
+		boonLifesteal := srcMods.LifestealBonus
+		for i := range srcMods.Effects {
+			if srcMods.Effects[i].Kind == config.EffectLifesteal {
+				boonLifesteal += srcMods.Effects[i].Pct
+			}
+		}
+		if boonLifesteal > 0 {
+			sys.heal(src, config.ScaleBasisPoints(result.taken, boonLifesteal), config.EffectLifesteal)
+		}
 	}
-	// 被完美格挡弹开的一下什么都没打着：攻击者的点燃、冰冻、多重射击都不触发
+	// 被完美格挡弹开的一下什么都没打着：攻击者的点燃、冰冻、多重射击、闪电链都不触发
 	parried := result.outcome == pb.HitResult_PARRY
 	if dst.Alive() && !parried {
+		hadIgnite := false
 		for _, effect := range src.Effects(config.EffectIgnite) {
-			if dst.Alive() && sys.state.Lucky(effect.Chance) {
-				sys.ignite(src, dst, skill, effect)
+			hadIgnite = true
+			chance := min(config.OneHundredPercent, effect.Chance+srcMods.IgniteChanceBonus)
+			ratio := effect.Ratio + srcMods.IgniteRatioBonus
+			if dst.Alive() && sys.state.Lucky(chance) {
+				sys.igniteWithRatio(src, dst, skill, src.Attr.Atk, ratio)
+			}
+		}
+		for i := range srcMods.Effects {
+			effect := &srcMods.Effects[i]
+			if effect.Kind != config.EffectIgnite {
+				continue
+			}
+			hadIgnite = true
+			chance := min(config.OneHundredPercent, effect.Chance+srcMods.IgniteChanceBonus)
+			ratio := effect.Ratio + srcMods.IgniteRatioBonus
+			if dst.Alive() && sys.state.Lucky(chance) {
+				sys.igniteWithRatio(src, dst, skill, max(src.Attr.Atk, src.Attr.MAtk), ratio)
+			}
+		}
+		if !hadIgnite && srcMods.IgniteChanceBonus > 0 && srcMods.IgniteRatioBonus > 0 {
+			if dst.Alive() && sys.state.Lucky(srcMods.IgniteChanceBonus) {
+				sys.igniteWithRatio(src, dst, skill, max(src.Attr.Atk, src.Attr.MAtk), srcMods.IgniteRatioBonus)
 			}
 		}
 		for _, effect := range src.Effects(config.EffectChill) {
@@ -36,9 +67,31 @@ func (sys *System) afterHit(src, dst *core.Entity, skill *config.Skill, result d
 				event.Proc = proto.String(config.EffectChill)
 			}
 		}
+		for i := range srcMods.Effects {
+			effect := &srcMods.Effects[i]
+			if effect.Kind != config.EffectChill || effect.Debuff == nil {
+				continue
+			}
+			if dst.Alive() && sys.state.Lucky(effect.Chance) {
+				event := sys.addBuff(dst, effect.Debuff)
+				event.Proc = proto.String(config.EffectChill)
+			}
+		}
+	}
+	if !parried && src.Alive() && srcMods.ChainChance > 0 {
+		sys.chainLightning(src, dst, &srcMods)
 	}
 	if len(src.Skills) > 0 && src.Skills[0] == skill && !parried {
 		for _, effect := range src.Effects(config.EffectMultishot) {
+			if src.Alive() && sys.state.Lucky(effect.Chance) {
+				sys.multishot(src, dst, skill)
+			}
+		}
+		for i := range srcMods.Effects {
+			effect := &srcMods.Effects[i]
+			if effect.Kind != config.EffectMultishot {
+				continue
+			}
 			if src.Alive() && sys.state.Lucky(effect.Chance) {
 				sys.multishot(src, dst, skill)
 			}
@@ -48,9 +101,19 @@ func (sys *System) afterHit(src, dst *core.Entity, skill *config.Skill, result d
 	if !dst.Alive() {
 		return
 	}
+	dstMods := sys.boonMods(dst)
 	if result.blocked > 0 {
 		for _, effect := range dst.Effects(config.EffectBlockHeal) {
 			sys.heal(dst, config.ScaleBasisPoints(dst.Attr.MaxHP, effect.Pct), config.EffectBlockHeal)
+		}
+		boonBlockHeal := 0
+		for i := range dstMods.Effects {
+			if dstMods.Effects[i].Kind == config.EffectBlockHeal {
+				boonBlockHeal += dstMods.Effects[i].Pct
+			}
+		}
+		if boonBlockHeal > 0 {
+			sys.heal(dst, config.ScaleBasisPoints(dst.Attr.MaxHP, boonBlockHeal), config.EffectBlockHeal)
 		}
 	}
 	if result.taken > 0 && src.Alive() && core.EdgeDist(src, dst) <= config.ThornsRange {
@@ -58,6 +121,15 @@ func (sys *System) afterHit(src, dst *core.Entity, skill *config.Skill, result d
 			if src.Alive() {
 				sys.thorns(dst, src, result.taken, effect)
 			}
+		}
+		boonThorns := 0
+		for i := range dstMods.Effects {
+			if dstMods.Effects[i].Kind == config.EffectThorns {
+				boonThorns += dstMods.Effects[i].Pct
+			}
+		}
+		if boonThorns > 0 && src.Alive() {
+			sys.thornsPct(dst, src, result.taken, boonThorns)
 		}
 	}
 }
@@ -68,7 +140,16 @@ func (sys *System) ignite(
 	skill *config.Skill,
 	effect *config.ItemEffect,
 ) {
-	amount := max(1, int(math.Floor(fraction(src.Attr.Atk, effect.Ratio)*mitigation(dst.Attr.MDef))))
+	sys.igniteWithRatio(src, dst, skill, src.Attr.Atk, effect.Ratio)
+}
+
+func (sys *System) igniteWithRatio(
+	src, dst *core.Entity,
+	skill *config.Skill,
+	power int,
+	ratio config.BasisPoints,
+) {
+	amount := max(1, int(math.Floor(fraction(power, ratio)*mitigation(dst.Attr.MDef))))
 	sys.damage(src, dst, amount, false, skill.ID, config.EffectIgnite)
 }
 
@@ -112,7 +193,11 @@ func (sys *System) multishot(src, dst *core.Entity, skill *config.Skill) {
 // thorns 让 owner 把受到的 taken 点伤害按 pct 反弹给攻击者 attacker
 // （物理伤害，按 attacker 的防御减免，向下取整，最少 1）。
 func (sys *System) thorns(owner, attacker *core.Entity, taken int, effect *config.ItemEffect) {
-	amount := max(1, int(math.Floor(fraction(taken, effect.Pct)*mitigation(attacker.Attr.Def))))
+	sys.thornsPct(owner, attacker, taken, effect.Pct)
+}
+
+func (sys *System) thornsPct(owner, attacker *core.Entity, taken int, pct config.BasisPoints) {
+	amount := max(1, int(math.Floor(fraction(taken, pct)*mitigation(attacker.Attr.Def))))
 	sys.damage(owner, attacker, amount, false, "", config.EffectThorns)
 }
 
@@ -140,19 +225,39 @@ func (sys *System) startAmbush(entity *core.Entity) {
 	for _, effect := range entity.Effects(config.EffectAmbush) {
 		entity.AmbushUntil = max(entity.AmbushUntil, sys.state.Now()+effect.Dur)
 	}
+	if len(entity.RunBoons) > 0 {
+		mods := sys.boonMods(entity)
+		for i := range mods.Effects {
+			if mods.Effects[i].Kind == config.EffectAmbush {
+				entity.AmbushUntil = max(entity.AmbushUntil, sys.state.Now()+mods.Effects[i].Dur)
+			}
+		}
+	}
 }
 
 // regen 每帧给活着的 entity 回复 最大生命 × pct × 帧长（每秒合计 ⌊最大生命 × pct / 10000⌋），不发事件。
 // 每帧的量常常不到 1 点，零头以万分之一点为单位攒在 RegenCarry 里，攒够 1 点才加到生命上。
 func (sys *System) regen(entity *core.Entity) {
 	effects := entity.Effects(config.EffectRegen)
-	if len(effects) == 0 || entity.HP >= entity.Attr.MaxHP {
+	boonRegen := 0
+	if len(entity.RunBoons) > 0 {
+		mods := sys.boonMods(entity)
+		for i := range mods.Effects {
+			if mods.Effects[i].Kind == config.EffectRegen {
+				boonRegen += mods.Effects[i].Pct
+			}
+		}
+	}
+	if (len(effects) == 0 && boonRegen == 0) || entity.HP >= entity.Attr.MaxHP {
 		entity.RegenCarry = 0 // 满血时不攒，免得掉血后一下子回一大口
 		return
 	}
 	for _, effect := range effects {
 		// 万分之一点 / 帧 = 最大生命 × pct（万分比）× 帧长（毫秒）/ 1000
 		entity.RegenCarry += int(int64(entity.Attr.MaxHP) * int64(effect.Pct) * sys.state.Clock.Dt / 1000)
+	}
+	if boonRegen > 0 {
+		entity.RegenCarry += int(int64(entity.Attr.MaxHP) * int64(boonRegen) * sys.state.Clock.Dt / 1000)
 	}
 	whole := entity.RegenCarry / config.OneHundredPercent
 	entity.RegenCarry %= config.OneHundredPercent

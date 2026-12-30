@@ -291,11 +291,13 @@ type Config struct {
 	// Scenes 是场景模板（scenes.yaml）。没有 scenes.yaml 时只有一个场景，用 Layout、Spawns 等旧字段。
 	// 有的时候 Layout、Spawns、World.HealZones、World.Player.Spawn、World.Map 是默认场景的。
 	Scenes Scenes
+	// Roguelike 对应 config/roguelike.yaml（祝福、羁绊、圣坛天赋、魂晶经济与难度档位）。
+	Roguelike Roguelike
 
 	itemsByID map[string]*Item // 由 validate 建立
 }
 
-// Load 从 dir 读取 world.yaml、skills.yaml、monsters.yaml、items.yaml、pets.yaml 和 map.tmj，并检查每个引用都能解析。
+// Load 从 dir 读取 world.yaml、skills.yaml、monsters.yaml、items.yaml、pets.yaml、roguelike.yaml 和 map.tmj，并检查每个引用都能解析。
 // knownTrees 列出编译进二进制文件的行为树。
 func Load(dir string, knownTrees map[string]bool) (*Config, error) {
 	cfg := &Config{}
@@ -331,6 +333,9 @@ func Load(dir string, knownTrees map[string]bool) (*Config, error) {
 		return nil, err
 	}
 	cfg.Pets = pets.Pets
+	if err := loadRoguelike(dir, &cfg.Roguelike); err != nil {
+		return nil, err
+	}
 	hasScenes, err := loadScenes(dir, &cfg.Scenes)
 	if err != nil {
 		return nil, err
@@ -587,7 +592,10 @@ func (cfg *Config) validate(knownTrees map[string]bool) error {
 	if err := cfg.validatePlacement("world.yaml"); err != nil {
 		return err
 	}
-	return cfg.validateGear()
+	if err := cfg.validateGear(); err != nil {
+		return err
+	}
+	return cfg.validateRoguelike()
 }
 
 // checkZone 检查回血区的半径和回血量，并补上默认的回血间隔和画法。

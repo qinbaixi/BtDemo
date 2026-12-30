@@ -17,6 +17,8 @@ lines: { soft: 40, hard: 60, min: 1, idle_close: 120000 }
 scenes:
   - id: village
     name: 晨曦村
+    town: true
+    subtitle: 庇护所
     map: village.tmj
     spawn: { x: 520, y: 800, spread: 60 }
     spawns:
@@ -29,6 +31,7 @@ scenes:
 
   - id: graveyard
     name: 亡者墓园
+    subtitle: 荒野墓地
     map: graveyard.tmj
     spawn: { x: 170, y: 870, spread: 40 }
     spawns:
@@ -40,13 +43,20 @@ scenes:
   # 副本（kind: dungeon）：每个进来的玩家单独开一份，不分线，没人了就关。玩法见 docs/modules/level.md。
   #   地图的 rooms 图层是房间（矩形，名字是房间 id，属性 title 是显示名），gates 图层是门（矩形，属性 after / to）。
   #   rooms:  每个房间的玩法，没列出来的房间是安全屋（走进去就算清完）
-  #     waves:    一波一波的怪，上一波死光了才刷下一波；刷出来的怪不复活
-  #     reward:   清完给房间里的玩家：heal 回满血 | gear 一件装备 | boon 一个关内祝福（从 boons 里抽）
-  #     excludes: 走进这个房间以后再也去不了的房间（岔路的另一边）
-  #   boons:  关内祝福（写法同 skills.yaml 的 buff），死了不掉，离开副本清掉
+  #     waves:      一波一波的怪，上一波死光了才刷下一波；刷出来的怪不复活
+  #     reward:     清完给房间里的玩家：heal 回满血 | gear 一件装备 | boon 一个关内祝福（保底稀有以上）
+  #     excludes:   走进这个房间以后再也去不了的房间（岔路的另一边）
+  #     boon_offer: 清完后弹出 3 选 1 肉鸽祝福选择
+  #     boss:       首领房，清完触发通关结算
+  #   boons:  旧版关内祝福（保留兼容），肉鸽祝福池见 config/roguelike.yaml
   #   heal_zones 里 checkpoint: true 的是存档点：走进去以后，死了在那里复活
   - id: wolf_trail
     name: 黑松林道
+    subtitle: 单人肉鸽试炼
+    desc: 穿行阴森黑松林，击退狼群伏击与头狼围剿，最终迎战灰鬃狼王。
+    rec_level: 1
+    boss_name: 灰鬃狼王
+    shard_reward: 80
     kind: dungeon
     map: wolf_trail.tmj
     spawn: { x: 800, y: 3290, spread: 40 }
@@ -56,6 +66,7 @@ scenes:
     rooms:
       # 落叶小径：热身，史莱姆两波
       - id: r1
+        boon_offer: true
         waves:
           - [{ template: slime, count: 3 }]
           - [{ template: slime, count: 4 }]
@@ -65,12 +76,14 @@ scenes:
       # 狼迹空地：第一次见狼群包抄
       - id: r2
         reward: heal
+        boon_offer: true
         waves:
           - [{ template: pack_wolf, count: 2 }]
           - [{ template: pack_wolf, count: 3 }]
       # 倒木隘口：窄道，狼从两头同时进来
       - id: r3a
         reward: boon
+        boon_offer: true
         excludes: [r3b]
         waves:
           - [{ template: pack_wolf, count: 2, x: 1010, y: 1900, spread: 30 }, { template: pack_wolf, count: 2, x: 1010, y: 2320, spread: 30 }]
@@ -78,6 +91,7 @@ scenes:
       # 蘑菇洼地：头狼第一次出现，嚎叫给狼群加攻
       - id: r3b
         reward: gear
+        boon_offer: true
         excludes: [r3a]
         waves:
           - [{ template: slime, count: 2 }, { template: alpha_wolf, count: 1 }]
@@ -85,18 +99,21 @@ scenes:
       # 猎人小屋：救下被狼围住的猎人，清完开回林口的捷径
       - id: r4
         reward: heal
+        boon_offer: true
         allies:
           - { template: hunter, count: 1, x: 1080, y: 1540, spread: 10 }
         waves:
           - [{ template: pack_wolf, count: 3 }]
       # 狼穴前：首领前的考试，三波越来越多头狼
       - id: r5
+        boon_offer: true
         waves:
           - [{ template: pack_wolf, count: 3 }]
           - [{ template: alpha_wolf, count: 1 }, { template: pack_wolf, count: 2 }]
           - [{ template: alpha_wolf, count: 2 }]
       # 灰鬃狼王：三阶段首领战，扑杀撞石头会晕
       - id: r6
+        boss: true
         waves:
           - [{ template: wolf_king, count: 1, x: 1200, y: 420, spread: 0 }]
       # 狼穴深处：首领战之后的安全屋，通往第二关
@@ -109,6 +126,11 @@ scenes:
   # 第二关「亡者地穴」：墓园大墓穴进，一路往下走。教掩体（墓碑挡箭）、骨堆复活、点灯解谜、群怪。地图由 scripts/maps/crypt.py 生成
   - id: crypt
     name: 亡者地穴
+    subtitle: 单人肉鸽试炼
+    desc: 深入亡者地穴，借墓碑掩体破阵、点燃灵火解谜，击败三阶段首领血槌。
+    rec_level: 4
+    boss_name: 食人魔首领·血槌
+    shard_reward: 120
     kind: dungeon
     map: crypt.tmj
     spawn: { x: 800, y: 260, spread: 30 }
@@ -118,12 +140,14 @@ scenes:
     rooms:
       # 断碑走廊：对面高台上三个弓手，箭会被墓碑挡住，一块一块往前挪
       - id: r1
+        boon_offer: true
         waves:
           - [{ template: skeleton_archer, count: 3, x: 800, y: 780, spread: 260 }]
           - [{ template: skeleton_soldier, count: 2, x: 800, y: 760, spread: 200 }]
       # 骨堆大厅：第一次见骷髅兵；地上本来就有两堆骨头，打到一半站起来
       - id: r2
         reward: boon
+        boon_offer: true
         waves:
           - [{ template: skeleton_soldier, count: 2 }, { template: bone_pile, count: 2, x: 800, y: 1250, spread: 220 }]
           - [{ template: skeleton_soldier, count: 3 }, { template: skeleton_archer, count: 1 }]
@@ -131,6 +155,7 @@ scenes:
       - id: r3a
         dark: true
         key: 守墓人钥匙
+        boon_offer: true
         excludes: [r3b]
         allies:
           - { template: bone_statue, count: 1, x: 540, y: 1920, spread: 0 }
@@ -142,6 +167,7 @@ scenes:
       # 渗水墓道：一半是积水（走得慢），弓手站在干地上，骷髅兵在水里往前推
       - id: r3b
         reward: gear
+        boon_offer: true
         excludes: [r3a]
         waves:
           - [{ template: skeleton_archer, count: 2, x: 1130, y: 1680, spread: 160 }, { template: skeleton_soldier, count: 2, x: 1000, y: 1850, spread: 80 }]
@@ -149,12 +175,15 @@ scenes:
       # 地下礼拜堂：存档，清完打开回篝火的捷径
       - id: r4
         reward: heal
+        boon_offer: true
       # 墓穴守卫：精英骷髅骑士带两个弓手和三堆骨头
       - id: r5
+        boon_offer: true
         waves:
           - [{ template: skeleton_knight, count: 1, x: 800, y: 3020, spread: 0 }, { template: skeleton_archer, count: 2, x: 800, y: 3150, spread: 240 }, { template: bone_pile, count: 3, x: 800, y: 2960, spread: 260 }]
       # 献祭坑：首领食人魔·血槌（三阶段在 P3 做，现在先用野外的食人魔首领）
       - id: r6
+        boss: true
         waves:
           - [{ template: blood_hammer, count: 1, x: 800, y: 3600, spread: 0 }]
         skins: [boneguard, gravewarden]   # 首次通关：打死血槌解锁的皮肤

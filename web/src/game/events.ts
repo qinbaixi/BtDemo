@@ -92,6 +92,23 @@ export function onEvent(ev: GameEvent, now: number): void {
         // 武器着火时，物理技能的刀光和命中火花都换成火焰色
         if (src.looks & LOOK_FIRE && (ev.fx === 'melee' || ev.fx === 'circle' || ev.fx === 'axe')) ev = { ...ev, color: '#ff7a2a' };
       }
+      // 肉鸽祝福触发的衍生施法（闪电链、烈焰/寒霜/弹反新星、入房护盾等）：不覆盖主攻 lands，使用专属配色与音效
+      const procCast = PROC_CAST[ev.proc || ''] || PROC_CAST[ev.fx || ''];
+      if (procCast) {
+        const castEv = {
+          ...ev,
+          color: ev.color || procCast.color,
+          fx: ev.fx === 'room_shield' ? 'shield' : (ev.fx || procCast.fx),
+        };
+        const delay = fx.cast(castEv, now, lead, origin);
+        if (procCast.sfx) sfxAt(procCast.sfx, ev.src || ev.dst || 0, now + delay, !isMine(ev.src));
+        else if (!src || src.id !== state.myId || !predictedSwing(ev.skill)) onCast(castEv, src, now, delay);
+        const label = ev.name || (procCast.showLabel ? procCast.label : '');
+        if (label && src) {
+          addFloat(now, ev.src, String(label), castEv.color, 14, 950, { rise: 26 });
+        }
+        break;
+      }
       // 特效等动作出手时才放（火球从推出去的手心飞出、冰霜新星在剑插地时炸开）
       const delay = fx.cast(ev, now, lead, origin);
       if (!src || src.id !== state.myId || !predictedSwing(ev.skill)) onCast(ev, src, now, delay);
@@ -168,8 +185,9 @@ export function onEvent(ev: GameEvent, now: number): void {
         }
         if (v <= 0) return;   // 全被挡下或吸收
         if (proc) {
-          // 装备特效打出的伤害：带特效名的小一号数字，配一个特效
+          // 装备或肉鸽祝福特效打出的伤害：带特效名的小一号数字，配对应特效与音效
           fx.procHit(ev.dst, ev.proc!, t);
+          if (proc.sfx) sfxAt(proc.sfx, ev.dst, t, !isMine(ev.src));
           addFloat(t, ev.dst, `${proc.label} ${v}`, proc.color, ev.crit ? 20 : 15, 900, { rise: 34, drift });
           return;
         }
@@ -191,14 +209,14 @@ export function onEvent(ev: GameEvent, now: number): void {
         sfxAt('heal.tick', ev.dst, now, true);
         break;
       }
-      // 自己放的治疗：等动作出手、绿光亮起来再飘数字；吸血、格挡回血等装备特效等那一下打中
+      // 自己放的治疗：等动作出手、绿光亮起来再飘数字；吸血、格挡回血、击杀回血等特效等那一下打中
       const land = state.lands.get(ev.dst);
       const proc = PROC_HEAL[ev.proc || ''];
       const show = proc
         ? () => {
           const t = gameNow();
           fx.procHeal(ev.dst, ev.proc!, t);
-          sfxAt('heal.tick', ev.dst, t, true);
+          sfxAt(proc.sfx || 'heal.tick', ev.dst, t, !isMine(ev.dst));
           addFloat(t, ev.dst, `${proc.label} +${ev.v}`, proc.color, 14, 900, { rise: 30 });
         }
         : () => addFloat(gameNow(), ev.dst, `+${ev.v}`, '#7cff9b', 18, 1000);
@@ -281,15 +299,49 @@ export function onEvent(ev: GameEvent, now: number): void {
   }
 }
 
-// 装备特效打出的伤害和治疗：飘字前缀和颜色（特效本身在 render/fx.ts 的 procHit / procHeal）
-const PROC_DAMAGE: Record<string, { label: string; color: string }> = {
-  thorns: { label: '反伤', color: '#d8dde6' },
-  ignite: { label: '点燃', color: '#ff8a3a' },
-  multishot: { label: '连射', color: '#f0e2b6' },
+export interface ProcStyle {
+  label: string;
+  color: string;
+  sfx?: string;
+}
+
+export interface ProcCastStyle extends ProcStyle {
+  fx: string;
+  showLabel?: boolean;
+}
+
+// 装备与肉鸽祝福特效打出的伤害和治疗：飘字前缀、颜色和音效键（特效本身在 render/fx.ts 的 procHit / procHeal）
+export const PROC_DAMAGE: Record<string, ProcStyle> = {
+  thorns:          { label: '反伤', color: '#d8dde6' },
+  ignite:          { label: '点燃', color: '#ff8a3a' },
+  multishot:       { label: '连射', color: '#f0e2b6' },
+  chain_lightning: { label: '闪电链', color: '#7de6ff', sfx: 'proc.lightning' },
+  flame_nova:      { label: '烈焰新星', color: '#ff6d2e', sfx: 'proc.flame' },
+  frost_nova:      { label: '寒霜新星', color: '#78d5ff', sfx: 'proc.frost' },
+  parry_nova:      { label: '弹反震荡', color: '#ffe184', sfx: 'proc.parry_nova' },
+  dash_nova:       { label: '位移爆发', color: '#ff9b52', sfx: 'proc.flame' },
+  bonus_magic:     { label: '焰伤', color: '#ff9b52' },
+  execute:         { label: '斩杀', color: '#ff5268' },
+  shatter:         { label: '碎冰', color: '#9ee8ff', sfx: 'proc.frost' },
 };
-const PROC_HEAL: Record<string, { label: string; color: string }> = {
-  lifesteal: { label: '吸血', color: '#ff7a8a' },
+
+export const PROC_HEAL: Record<string, ProcStyle> = {
+  lifesteal:  { label: '吸血', color: '#ff7a8a' },
   block_heal: { label: '格挡', color: '#7cff9b' },
+  kill_heal:  { label: '嗜血回复', color: '#ff6f8c', sfx: 'proc.kill_heal' },
+  regen:      { label: '再生', color: '#7cff9b' },
+  room_heal:  { label: '房间恢复', color: '#7cff9b' },
+};
+
+export const PROC_CAST: Record<string, ProcCastStyle> = {
+  chain_lightning: { label: '闪电链', color: '#7de6ff', fx: 'lightning', sfx: 'proc.lightning' },
+  lightning:       { label: '闪电链', color: '#7de6ff', fx: 'lightning', sfx: 'proc.lightning' },
+  flame_nova:      { label: '烈焰新星', color: '#ff6d2e', fx: 'circle', sfx: 'proc.flame' },
+  frost_nova:      { label: '寒霜新星', color: '#78d5ff', fx: 'frost', sfx: 'proc.frost' },
+  parry_nova:      { label: '弹反震荡', color: '#ffe184', fx: 'circle', sfx: 'proc.parry_nova' },
+  dash_nova:       { label: '位移爆发', color: '#ff9b52', fx: 'circle', sfx: 'proc.flame' },
+  room_shield:     { label: '入房护盾', color: '#78d5ff', fx: 'shield', sfx: 'proc.shield', showLabel: true },
+  kill_cdr:        { label: '雷霆刷新', color: '#ffe169', fx: 'buff', sfx: 'proc.lightning', showLabel: true },
 };
 
 // addFloat 在实体头顶加一行飘字（实体消失后停在最后的位置）。

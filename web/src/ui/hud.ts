@@ -1,10 +1,13 @@
 // HUD：自己的面板、目标面板、技能栏、死亡遮罩、提示条、连接状态。都是 DOM，不画在画布上。
 
+import '../styles/roguelike.css';
 import { gameNow } from '../game/clock';
 import { BASE_ATTRS, DERIVED_ATTRS, SKILL_KEY_LABELS } from '../game/config';
 import { clamp, fmt } from '../game/math';
 import { cdRemaining, state } from '../game/state';
+import { sendReturnTown } from '../game/sync';
 import type { SkillInfo } from '../net/types';
+import { closePicker } from './picker';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -27,6 +30,7 @@ let ui: {
   tgtHpFill: HTMLElement; tgtHpText: HTMLElement;
   skillbar: HTMLElement; conn: HTMLElement; toast: HTMLElement;
   death: HTMLElement; deathText: HTMLElement; deathPick: HTMLElement;
+  deathRetreat: HTMLButtonElement;
 };
 // 自己面板里的宠物小卡（initHud 里加进去）：名字 + 等级，下面是宠物的血条；死了画复活倒计时
 let petUi: { box: HTMLElement; name: HTMLElement; state: HTMLElement; fill: HTMLElement; txt: HTMLElement } | null = null;
@@ -59,6 +63,24 @@ function setBar(fill: HTMLElement, txt: HTMLElement, cur: number, max: number, l
 // initHud 取页面元素，cast 是点技能按钮时调用的函数。
 export function initHud(cast: (slot: number) => void): void {
   onCast = cast;
+  const deathPick = $('death-pick');
+  const deathActions = document.createElement('div');
+  deathActions.className = 'death-actions';
+  deathPick.parentElement?.insertBefore(deathActions, deathPick);
+  deathActions.append(deathPick);
+
+  const deathRetreat = document.createElement('button');
+  deathRetreat.type = 'button';
+  deathRetreat.id = 'death-retreat';
+  deathRetreat.className = 'death-pick death-retreat hidden';
+  deathRetreat.textContent = '撤退回城';
+  deathRetreat.addEventListener('pointerdown', (e) => e.stopPropagation());
+  deathRetreat.addEventListener('click', () => {
+    closePicker();
+    sendReturnTown(false);
+  });
+  deathActions.append(deathRetreat);
+
   ui = {
     selfName: $('self-name'), selfLv: $('self-lv'),
     selfHpFill: $('self-hp-fill'), selfHpText: $('self-hp-text'),
@@ -67,7 +89,8 @@ export function initHud(cast: (slot: number) => void): void {
     panelTarget: $('panel-target'), tgtName: $('tgt-name'), tgtLv: $('tgt-lv'),
     tgtHpFill: $('tgt-hp-fill'), tgtHpText: $('tgt-hp-text'),
     skillbar: $('skillbar'), conn: $('conn'), toast: $('toast'),
-    death: $('death'), deathText: $('death-text'), deathPick: $('death-pick'),
+    death: $('death'), deathText: $('death-text'), deathPick,
+    deathRetreat,
   };
   buildAttrRows();
   buildSkillBar();
@@ -248,6 +271,8 @@ export function renderDeath(now: number): void {
   const left = (s.respawnAt - now) / 1000;
   // 选技能面板关掉以后，死亡期间还能点这个按钮重新打开（按钮在 picker.ts 里接上）
   ui.deathPick.classList.toggle('hidden', state.pickerOpen || !state.skillPool.length);
+  // 副本中阵亡时始终提供“撤退回城”出口
+  ui.deathRetreat.classList.toggle('hidden', !state.scene?.dungeon);
   setText(ui.deathText, left > 0
     ? `你已阵亡，${Math.ceil(left)} 秒后复活`
     : '你已阵亡，即将复活…');

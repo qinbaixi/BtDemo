@@ -6,9 +6,12 @@
 // 外观下面是宠物一栏：一排宠物卡加一张「不带」，点了发 pet；换宠物有冷却，冷却中的卡变暗、显示剩余秒数。
 // 面板只显示服务端发来的 Inventory，换装后等服务端回新的 Inventory 再刷新（见 game/sync.ts）。
 
+import '../styles/roguelike.css';
+import { play } from '../audio/engine';
 import { gameNow } from '../game/clock';
-import { DERIVED_ATTRS, RARITY_COLOR, SKILL_KEY_LABELS } from '../game/config';
+import { DERIVED_ATTRS, RARITY_COLOR, SALVAGE_SHARDS, SKILL_KEY_LABELS } from '../game/config';
 import { state } from '../game/state';
+import { sendSalvageItem } from '../game/sync';
 import type { ClientMessage, ItemInfo, ItemSlotted, PetInfo } from '../net/types';
 import { drawItemIcon } from '../render/itemIcons';
 import { formatDerived, showToast } from './hud';
@@ -45,10 +48,14 @@ let petBox: HTMLElement;
 let petKey = '';              // 上次画的宠物卡（含冷却秒数），没变就不动 DOM
 let gridBox: HTMLElement;
 let bagCount: HTMLElement;
+let salvageCommonBtn: HTMLButtonElement;
+let salvageModeBtn: HTMLButtonElement;
+let tipLine: HTMLElement;
 let tip: HTMLElement;
 let statsKey = '';            // 上次画的属性文本，没变就不动 DOM
 let lastPointer = 'mouse';    // 最近一次按下的指针类型：touch 时第一次点只显示说明
 let tipFor = '';              // 说明正显示的是哪一格（bag:uid / slot:weapon）
+let salvageMode = false;      // 分解模式：开启后点背包装备直接分解为魂晶（方便触屏与批量操作）
 
 // initBag 建好面板（隐藏着）。send 用来发 equip / unequip / skin。
 export function initBag(sendMsg: (msg: ClientMessage) => void): void {
@@ -61,9 +68,16 @@ export function initBag(sendMsg: (msg: ClientMessage) => void): void {
       <div class="bag-stats kvs"></div>
       <div class="bag-skins"><span class="skin-label">外观</span><div class="bag-skin-cards"></div></div>
       <div class="bag-skins bag-pets"><span class="skin-label">宠物</span><div class="bag-skin-cards bag-pet-cards"></div></div>
-      <div class="bag-sub"><span>背包</span><span class="bag-count"></span></div>
+      <div class="bag-sub">
+        <span>背包</span>
+        <span class="bag-sub-right">
+          <button type="button" class="bag-salvage-btn bag-salvage-common" title="一键分解背包中全部普通装备为魂晶">一键分解普通</button>
+          <button type="button" class="bag-salvage-btn bag-salvage-mode" title="开启后点击背包装备直接分解为魂晶">分解模式</button>
+          <span class="bag-count"></span>
+        </span>
+      </div>
       <div class="bag-grid"></div>
-      <div class="picker-tip bag-tip-line">点背包里的装备穿上 · 点身上的卸下 · E / Esc 关闭</div>
+      <div class="picker-tip bag-tip-line">点击穿上 · 右键 / Shift+点击分解为魂晶 · 点身上卸下 · E / Esc 关闭</div>
     </div>
     <div class="item-tip hidden"></div>`;
   equipBox = root.querySelector('.bag-equip')!;
@@ -74,8 +88,17 @@ export function initBag(sendMsg: (msg: ClientMessage) => void): void {
   petBox = root.querySelector('.bag-pet-cards')!;
   gridBox = root.querySelector('.bag-grid')!;
   bagCount = root.querySelector('.bag-count')!;
+  salvageCommonBtn = root.querySelector<HTMLButtonElement>('.bag-salvage-common')!;
+  salvageModeBtn = root.querySelector<HTMLButtonElement>('.bag-salvage-mode')!;
+  tipLine = root.querySelector('.bag-tip-line')!;
   tip = root.querySelector('.item-tip')!;
   root.querySelector('.bag-close')!.addEventListener('click', closeBag);
+  salvageCommonBtn.addEventListener('click', salvageAllCommon);
+  salvageModeBtn.addEventListener('click', () => {
+    salvageMode = !salvageMode;
+    hideTip();
+    updateSalvageControls();
+  });
   // 面板上的点击不要传到画布；记下是不是触屏
   root.addEventListener('pointerdown', (event) => {
     event.stopPropagation();
@@ -120,6 +143,7 @@ export function openBag(): void {
 export function closeBag(): void {
   if (!root) return;
   state.bagOpen = false;
+  salvageMode = false;
   root.classList.add('hidden');
   hideTip();
 }
@@ -291,10 +315,44 @@ function pickPet(petId: string): void {
   send({ t: 'pet', pet: petId });
 }
 
+function salvageValue(rarity: string): number {
+  return SALVAGE_SHARDS[rarity] ?? SALVAGE_SHARDS.common ?? 10;
+}
+
+function salvageOne(owned: ItemSlotted): void {
+  if (owned.slot) return;
+  sendSalvageItem(owned.uid);
+  play('ui.salvage', { bus: 'ui' });
+}
+
+function salvageAllCommon(): void {
+  const commons = state.inventory.items.filter((it) => !it.slot && itemOf(it.id).rarity === 'common');
+  if (commons.length === 0) return;
+  const unit = salvageValue('common');
+  for (const it of commons) sendSalvageItem(it.uid);
+  play('ui.salvage', { bus: 'ui' });
+  showToast(`已分解 ${commons.length} 件普通装备（+${commons.length * unit} 魂晶）`);
+}
+
+function updateSalvageControls(): void {
+  const inBag = state.inventory.items.filter((it) => !it.slot);
+  const commonCount = inBag.filter((it) => itemOf(it.id).rarity === 'common').length;
+  const commonShards = commonCount * salvageValue('common');
+  salvageCommonBtn.disabled = commonCount === 0;
+  salvageCommonBtn.textContent = commonCount > 0 ? `一键分解普通 (+${commonShards})` : '一键分解普通';
+  salvageModeBtn.classList.toggle('active', salvageMode);
+  salvageModeBtn.textContent = salvageMode ? '退出分解' : '分解模式';
+  gridBox.classList.toggle('salvage-mode', salvageMode);
+  tipLine.textContent = salvageMode
+    ? '分解模式已开启：点击背包装备直接分解为魂晶 · 点身上装备仍为卸下'
+    : '点击穿上 · 右键 / Shift+点击分解为魂晶 · 点身上卸下 · E / Esc 关闭';
+}
+
 function renderGrid(): void {
   const inBag = state.inventory.items.filter((it) => !it.slot);
   const capacity = Math.max(state.inventory.capacity, inBag.length);
   bagCount.textContent = `${inBag.length} / ${state.inventory.capacity}`;
+  updateSalvageControls();
   const cells: HTMLElement[] = [];
   for (let i = 0; i < capacity; i++) {
     const owned = inBag[i];
@@ -310,12 +368,22 @@ function renderGrid(): void {
     cell.className = 'bag-cell bag-item' + (usable(item) ? '' : ' locked');
     cell.style.setProperty('--rarity', RARITY_COLOR[item.rarity] ?? RARITY_COLOR.common);
     cell.append(iconCanvas(item));
-    wireItem(cell, `bag:${owned.uid}`, item, owned, () => {
+    wireItem(cell, `bag:${owned.uid}`, item, owned, (ev) => {
+      if (ev.shiftKey || salvageMode) {
+        salvageOne(owned);
+        return;
+      }
       if (!usable(item)) {
         showToast(`${className(item.cls)}专用，当前职业不能装备`);
         return;
       }
       send({ t: 'equip', uid: owned.uid });
+    });
+    // 右键直接分解背包装备（不影响已装备槽位）
+    cell.addEventListener('contextmenu', (ev) => {
+      ev.preventDefault();
+      hideTip();
+      salvageOne(owned);
     });
     cells.push(cell);
   }
@@ -323,20 +391,20 @@ function renderGrid(): void {
 }
 
 // wireItem 给一格装上说明和点击：鼠标悬停显示说明、点一下执行；触屏第一次点显示说明，再点同一格才执行。
-function wireItem(el: HTMLElement, key: string, item: ItemInfo, owned: ItemSlotted, act: () => void): void {
+function wireItem(el: HTMLElement, key: string, item: ItemInfo, owned: ItemSlotted, act: (ev: MouseEvent) => void): void {
   el.addEventListener('pointerenter', (event) => {
     if (event.pointerType === 'mouse') showTip(el, key, item, owned, false);
   });
   el.addEventListener('pointerleave', (event) => {
     if (event.pointerType === 'mouse' && tipFor === key) hideTip();
   });
-  el.addEventListener('click', () => {
+  el.addEventListener('click', (event) => {
     if (lastPointer !== 'mouse' && tipFor !== key) {
       showTip(el, key, item, owned, true);
       return;
     }
     hideTip();
-    act();
+    act(event);
   });
 }
 
@@ -357,9 +425,19 @@ function showTip(anchor: HTMLElement, key: string, item: ItemInfo, owned: ItemSl
   for (const stat of item.stats) line('tip-stat', statLine(stat.stat, stat.value));
   if (item.desc) line('tip-desc', item.desc);
   const verb = touch ? '再点一次' : '点击';
-  if (owned.slot) line('tip-hint', `${verb}卸下`);
-  else if (!usable(item)) line('tip-hint locked', `${restrict}：换成${className(item.cls)}后才能装备`);
-  else line('tip-hint', `${verb}装备`);
+  if (owned.slot) {
+    line('tip-hint', `${verb}卸下`);
+  } else {
+    const shards = salvageValue(item.rarity);
+    if (salvageMode) {
+      line('tip-salvage', `分解 (+${shards} 魂晶)`);
+      line('tip-hint', `${verb}直接分解此装备`);
+    } else {
+      if (!usable(item)) line('tip-hint locked', `${restrict}：换成${className(item.cls)}后才能装备`);
+      else line('tip-hint', `${verb}装备`);
+      line('tip-salvage', `分解 (+${shards} 魂晶) · 右键 / Shift+点击`);
+    }
+  }
   tip.replaceChildren(...lines);
   tip.style.setProperty('--rarity', color);
   tip.classList.remove('hidden');

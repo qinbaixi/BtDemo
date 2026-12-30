@@ -74,6 +74,10 @@ func (sys *System) sendFull(session *Session) {
 	session.selfSent = nil
 	session.Player.InventoryDirty = true
 	session.Player.PetDirty = true
+	session.Player.MetaDirty = true
+	if sys.state.Level.InDungeon() {
+		session.Player.RunDirty = true
+	}
 }
 
 // Attach 把一条新连接接到角色上：token 认得的角色就接回去并发全量，

@@ -6,6 +6,7 @@
 // shadowBlur, which keeps a busy fight cheap.
 
 import type { Material, Tier } from '../audio/recipes';
+import { gameNow } from '../game/clock';
 import { FLIP_MS, FLIP_PPU, FLIP_SIZE, flipbook } from './flipbook';
 import type { DecalRequest } from './pixi/decals';
 
@@ -529,6 +530,69 @@ export class FX {
         }
         return 0;
       }
+      case 'lightning': {
+        // 闪电链：起点到终点一条锯齿状电弧（带 1~2 条分支电须），终点迸青白色电花
+        const x0 = typeof ev.x === 'number' ? ev.x : src.x;
+        const y0 = (typeof ev.y === 'number' ? ev.y : src.y) - 22;
+        const x1 = typeof ev.tx === 'number' ? ev.tx : dst.x;
+        const y1 = (typeof ev.ty === 'number' ? ev.ty : dst.y) - 22;
+        const boltColor = ev.color || '#7de6ff';
+        const pts = this.buildLightningPath(x0, y0, x1, y1);
+        this.effects.push({ ...base, kind: 'lightning', x0, y0, x1, y1, pts, color: boltColor, rgb: rgbOf(boltColor), life: 250 });
+        for (let i = 0; i < 14; i++) {
+          const a = rand(0, TAU);
+          const sp = rand(0.12, 0.34);
+          this.spawn({ x: x1, y: y1, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, drag: 0.96,
+            life: rand(160, 320), size: rand(1.4, 2.6), color: i % 2 ? boltColor : '#ffffff', kind: 'spark', born: now });
+        }
+        return 0;
+      }
+      case 'flame_nova':
+      case 'dash_nova': {
+        const cx = typeof ev.x === 'number' ? ev.x : src.x;
+        const cy = typeof ev.y === 'number' ? ev.y : src.y;
+        const radius = ev.radius || 110;
+        const novaColor = ev.color || '#ff6d2e';
+        this.effects.push({ ...base, kind: 'elemNova', style: 'flame', cx, cy, radius, color: novaColor, rgb: rgbOf(novaColor), life: 560, seed: Math.random() * 100 });
+        for (let i = 0; i < 28; i++) {
+          const a = rand(0, TAU);
+          const sp = rand(0.18, 0.44);
+          this.spawn({ x: cx + Math.cos(a) * 10, y: cy - 6 + Math.sin(a) * 5, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.5 - rand(0.02, 0.08),
+            drag: 0.985, life: rand(300, 540), size: rand(2.2, 4.6), color: i % 3 ? novaColor : '#ffd27a', kind: i % 4 ? 'glow' : 'spark', born: now });
+        }
+        this.shake = Math.max(this.shake, 3.2);
+        return 60;
+      }
+      case 'frost_nova': {
+        const cx = typeof ev.x === 'number' ? ev.x : src.x;
+        const cy = typeof ev.y === 'number' ? ev.y : src.y;
+        const radius = ev.radius || 110;
+        const novaColor = ev.color || '#78d5ff';
+        this.effects.push({ ...base, kind: 'nova', cx, cy, radius, color: novaColor, rgb: rgbOf(novaColor), life: 700, seed: Math.random() * 100 });
+        for (let i = 0; i < 26; i++) {
+          const a = rand(0, TAU);
+          const sp = rand(0.18, 0.38);
+          this.spawn({ x: cx + Math.cos(a) * 10, y: cy - 8 + Math.sin(a) * 5, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.5,
+            drag: 0.99, life: rand(300, 520), size: rand(1.5, 2.8), color: i % 3 ? novaColor : '#ffffff', kind: 'spark', born: now });
+        }
+        this.shake = Math.max(this.shake, 2.6);
+        return 60;
+      }
+      case 'parry_nova': {
+        const cx = typeof ev.x === 'number' ? ev.x : src.x;
+        const cy = typeof ev.y === 'number' ? ev.y : src.y;
+        const radius = ev.radius || 125;
+        const novaColor = ev.color || '#ffe184';
+        this.effects.push({ ...base, kind: 'elemNova', style: 'parry', cx, cy, radius, color: novaColor, rgb: rgbOf(novaColor), life: 520, seed: Math.random() * 100 });
+        for (let i = 0; i < 30; i++) {
+          const a = rand(0, TAU);
+          const sp = rand(0.22, 0.52);
+          this.spawn({ x: cx + Math.cos(a) * 8, y: cy - 12 + Math.sin(a) * 5, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.5 - 0.04,
+            drag: 0.98, life: rand(260, 480), size: rand(1.6, 3.2), color: i % 2 ? novaColor : '#ffffff', kind: 'spark', born: now });
+        }
+        this.shake = Math.max(this.shake, 4.2);
+        return 50;
+      }
       default: { // melee
         const heavy = /heavy|smash|pounce/.test(ev.skill || '');
         this.effects.push({ ...base, kind: 'slash', life: heavy ? 340 : 260, heavy,
@@ -592,33 +656,51 @@ export class FX {
     blit(sprites, glow('#ffffff'), p.x, p.y, 6, 1);
   }
 
-  // procHit 是装备特效打出的伤害在目标身上的样子：点燃冒火，反伤迸出一圈尖刺，连射没有额外特效（箭本身就是）。
+  // procHit 是装备与肉鸽祝福特效打出的伤害在目标身上的样子。
   procHit(id, proc, now) {
     const e = this.resolve(id);
     if (!e) return;
     const h = e.r * 1.4;
-    if (proc === 'ignite') {
+    if (proc === 'ignite' || proc === 'flame_nova' || proc === 'dash_nova' || proc === 'bonus_magic') {
       for (let i = 0; i < 14; i++) {
         this.spawn({ anchor: id, ox: rand(-10, 10), oy: -rand(4, h), vx: rand(-0.02, 0.02), vy: -rand(0.05, 0.12), grav: -0.0001,
           life: rand(300, 560), size: rand(2.5, 4.5), color: i % 3 ? '#ff7a2a' : '#ffd27a', kind: 'glow', born: now + rand(0, 120) });
       }
-    } else if (proc === 'thorns') {
+    } else if (proc === 'chain_lightning') {
+      for (let i = 0; i < 12; i++) {
+        const a = rand(0, TAU);
+        this.spawn({ x: e.x + Math.cos(a) * 6, y: e.y - h * 0.7 + Math.sin(a) * 6, vx: Math.cos(a) * rand(0.16, 0.34), vy: Math.sin(a) * rand(0.12, 0.24),
+          drag: 0.95, life: rand(160, 300), size: rand(1.4, 2.5), color: i % 2 ? '#7de6ff' : '#ffffff', kind: 'spark', born: now });
+      }
+    } else if (proc === 'frost_nova' || proc === 'shatter') {
+      for (let i = 0; i < 12; i++) {
+        const a = rand(0, TAU);
+        this.spawn({ x: e.x + Math.cos(a) * 6, y: e.y - h * 0.6 + Math.sin(a) * 6, vx: Math.cos(a) * rand(0.14, 0.28), vy: Math.sin(a) * rand(0.1, 0.2),
+          drag: 0.97, life: rand(220, 400), size: rand(1.6, 2.8), color: i % 3 ? '#78d5ff' : '#ffffff', kind: 'spark', born: now });
+      }
+    } else if (proc === 'parry_nova') {
+      for (let i = 0; i < 12; i++) {
+        const a = rand(0, TAU);
+        this.spawn({ x: e.x, y: e.y - h * 0.6, vx: Math.cos(a) * rand(0.16, 0.34), vy: Math.sin(a) * rand(0.12, 0.24),
+          drag: 0.96, life: rand(200, 360), size: rand(1.6, 2.8), color: i % 2 ? '#ffe184' : '#ffffff', kind: 'spark', born: now });
+      }
+    } else if (proc === 'thorns' || proc === 'execute') {
       for (let i = 0; i < 10; i++) {
         const a = rand(0, TAU);
         this.spawn({ x: e.x + Math.cos(a) * 6, y: e.y - h * 0.6 + Math.sin(a) * 6, vx: Math.cos(a) * rand(0.15, 0.3), vy: Math.sin(a) * rand(0.1, 0.2),
-          drag: 0.96, life: rand(180, 300), size: rand(1.6, 2.4), color: '#e8eef8', kind: 'spark', born: now });
+          drag: 0.96, life: rand(180, 300), size: rand(1.6, 2.4), color: proc === 'execute' ? '#ff5268' : '#e8eef8', kind: 'spark', born: now });
       }
     }
   }
 
-  // procHeal 是装备特效回的血：吸血是几缕红光收进身体，格挡回血冒两个绿十字。
+  // procHeal 是装备与肉鸽特效回的血：吸血与嗜血回复是红光收进身体，其余冒绿十字。
   procHeal(id, proc, now) {
-    if (proc === 'lifesteal') {
-      for (let i = 0; i < 8; i++) {
+    if (proc === 'lifesteal' || proc === 'kill_heal') {
+      for (let i = 0; i < 10; i++) {
         const a = rand(0, TAU);
-        const d = rand(18, 30);
+        const d = rand(18, 32);
         this.spawn({ anchor: id, ox: Math.cos(a) * d, oy: -18 + Math.sin(a) * d * 0.6, vx: -Math.cos(a) * d / 300,
-          vy: -Math.sin(a) * d * 0.6 / 300, life: 300, size: rand(2, 3.2), color: i % 3 ? '#ff4a5e' : '#ffd0d6', kind: 'glow', born: now + rand(0, 100) });
+          vy: -Math.sin(a) * d * 0.6 / 300, life: 320, size: rand(2, 3.4), color: i % 3 ? '#ff4a5e' : '#ffd0d6', kind: 'glow', born: now + rand(0, 100) });
       }
     } else {
       this.zoneHeal(id, now);
@@ -1069,6 +1151,203 @@ export class FX {
     }
   }
 
+  private lastBoonGainAt = -1e9;
+
+  // boonGain 获得肉鸽祝福时的升腾光柱与火花环（支持省略 now，自动防抖避免重复叠加）。
+  boonGain(x: number, y: number, color = '#ffd54a', now = gameNow()) {
+    if (Math.abs(now - this.lastBoonGainAt) < 120) return;
+    this.lastBoonGainAt = now;
+    const tint = color || '#ffd54a';
+    const rgb = rgbOf(tint);
+    this.effects.push({ kind: 'pillar', x, y, color: tint, rgb, height: 175, born: now, life: 950 });
+    this.effects.push({ kind: 'ring', x, y, color: tint, rgb, radius: 68, born: now, life: 560 });
+    this.effects.push({ kind: 'ring', x, y, color: '#fff4c4', rgb: rgbOf('#fff4c4'), radius: 98, born: now + 110, life: 640 });
+    for (let i = 0; i < 32; i++) {
+      const a = (i / 32) * TAU + rand(-0.15, 0.15);
+      const r = rand(10, 26);
+      this.spawn({
+        x: x + Math.cos(a) * r,
+        y: y + Math.sin(a) * r * 0.45 - rand(0, 14),
+        vx: Math.cos(a) * rand(0.03, 0.12),
+        vy: -rand(0.08, 0.24),
+        drag: 0.985,
+        life: rand(560, 1050),
+        size: rand(1.8, 3.6),
+        color: i % 3 ? tint : '#fff8d6',
+        kind: i % 4 ? 'spark' : 'glow',
+        born: now + rand(0, 220),
+      });
+    }
+  }
+
+  // portalChannel 进入传送门前的向内旋卷符文与聚能光环。
+  portalChannel(x: number, y: number, color = '#ffd97d', now = gameNow()) {
+    const tint = color || '#ffd97d';
+    const rgb = rgbOf(tint);
+    this.effects.push({ kind: 'portalChannel', x, y, color: tint, rgb, radius: 64, born: now, life: 540 });
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * TAU + rand(-0.2, 0.2);
+      const d = rand(38, 66);
+      const speed = d / 420;
+      this.spawn({
+        x: x + Math.cos(a) * d,
+        y: y + Math.sin(a) * d * 0.55 - 6,
+        vx: (-Math.cos(a) - Math.sin(a) * 0.65) * speed,
+        vy: (-Math.sin(a) + Math.cos(a) * 0.35) * speed * 0.55 - rand(0.02, 0.06),
+        drag: 0.985,
+        life: rand(340, 520),
+        size: rand(1.8, 3.4),
+        color: i % 3 ? tint : '#ffffff',
+        kind: i % 2 ? 'spark' : 'glow',
+        born: now + rand(0, 120),
+      });
+    }
+  }
+
+  // buildLightningPath 生成从 (x0, y0) 到 (x1, y1) 的锯齿电弧主干及分支。
+  buildLightningPath(x0: number, y0: number, x1: number, y1: number): { main: number[]; branches: number[][] } {
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const dist = Math.hypot(dx, dy) || 1;
+    const nx = -dy / dist;
+    const ny = dx / dist;
+    const steps = Math.max(5, Math.min(12, Math.round(dist / 26)));
+    const main: number[] = [x0, y0];
+    const branches: number[][] = [];
+    for (let i = 1; i < steps; i++) {
+      const k = i / steps;
+      const jitter = Math.sin(k * Math.PI) * Math.min(26, dist * 0.16) * rand(-1, 1);
+      const px = x0 + dx * k + nx * jitter;
+      const py = y0 + dy * k + ny * jitter;
+      main.push(px, py);
+      if (branches.length < 2 && i > 1 && i < steps - 1 && Math.random() < 0.45) {
+        const side = Math.random() < 0.5 ? 1 : -1;
+        const bLen = Math.min(42, dist * 0.24) * rand(0.55, 1);
+        const mx = px + (dx / dist) * bLen * 0.5 + nx * side * bLen * 0.55;
+        const my = py + (dy / dist) * bLen * 0.5 + ny * side * bLen * 0.55;
+        const ex = mx + (dx / dist) * bLen * 0.4 + nx * side * bLen * 0.45 + rand(-6, 6);
+        const ey = my + (dy / dist) * bLen * 0.4 + ny * side * bLen * 0.45 + rand(-6, 6);
+        branches.push([px, py, mx, my, ex, ey]);
+      }
+    }
+    main.push(x1, y1);
+    return { main, branches };
+  }
+
+  lightningBolt(ctx, f, t, now) {
+    const fade = 1 - clamp01((t - 0.2) / 0.8);
+    const flicker = 0.72 + 0.28 * Math.sin(now * 0.12 + f.born);
+    const strokePoly = (pts: number[]) => {
+      ctx.beginPath();
+      ctx.moveTo(pts[0], pts[1]);
+      for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
+      ctx.stroke();
+    };
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    // 主电弧：外晕 + 主题色 + 白热核心
+    ctx.strokeStyle = rgba(f.rgb, 0.32 * fade * flicker);
+    ctx.lineWidth = 10;
+    strokePoly(f.pts.main);
+    ctx.strokeStyle = rgba(whiten(f.rgb, 0.35), 0.88 * fade * flicker);
+    ctx.lineWidth = 4;
+    strokePoly(f.pts.main);
+    ctx.strokeStyle = rgba([255, 255, 255], 0.96 * fade * flicker);
+    ctx.lineWidth = 1.6;
+    strokePoly(f.pts.main);
+    // 分支电须
+    for (const branch of f.pts.branches) {
+      ctx.strokeStyle = rgba(f.rgb, 0.65 * fade * flicker);
+      ctx.lineWidth = 2.2;
+      strokePoly(branch);
+      ctx.strokeStyle = rgba([255, 255, 255], 0.85 * fade * flicker);
+      ctx.lineWidth = 1;
+      strokePoly(branch);
+    }
+    blit(ctx, glow(f.color), f.x1, f.y1, 28 * fade, 0.85 * fade);
+    ctx.restore();
+  }
+
+  elemNovaGround(ctx, f, t) {
+    const k = easeOutCubic(clamp01(t / 0.55));
+    const fade = 1 - clamp01((t - 0.35) / 0.65);
+    const r = Math.max(4, f.radius * k);
+    ctx.save();
+    ctx.translate(f.cx, f.cy);
+    ctx.scale(1, 0.48);
+    ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createRadialGradient(0, 0, r * 0.25, 0, 0, r);
+    g.addColorStop(0, rgba(f.rgb, 0.04 * fade));
+    g.addColorStop(0.72, rgba(f.rgb, 0.24 * fade));
+    g.addColorStop(1, rgba(whiten(f.rgb, 0.55), 0.65 * fade));
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, TAU);
+    ctx.fill();
+    // 锐利外冲击环
+    ctx.strokeStyle = rgba(whiten(f.rgb, 0.65), 0.92 * fade);
+    ctx.lineWidth = (f.style === 'parry' ? 6 : 4.5) * (1 - t * 0.65) + 1;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, TAU);
+    ctx.stroke();
+    // 次冲击波内环
+    if (k > 0.25) {
+      ctx.strokeStyle = rgba(f.rgb, 0.55 * fade);
+      ctx.lineWidth = 2.2 * fade;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.72, 0, TAU);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  portalChannelGround(ctx, f, t) {
+    const fade = Math.sin(clamp01(t) * Math.PI);
+    const shrink = 1 - 0.55 * easeOutCubic(t);
+    const r = f.radius * shrink;
+    ctx.save();
+    ctx.translate(f.x, f.y);
+    ctx.scale(1, 0.55);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.rotate(t * 2.8);
+    ctx.strokeStyle = rgba(whiten(f.rgb, 0.45), 0.85 * fade);
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash([10, 7]);
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, TAU);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.strokeStyle = rgba(f.rgb, 0.6 * fade);
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.68, 0, TAU);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  portalChannelRunes(ctx, f, t) {
+    const fade = Math.sin(clamp01(t) * Math.PI);
+    const r = f.radius * (0.95 - 0.55 * easeOutCubic(t));
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * TAU + t * 3.8;
+      const rx = f.x + Math.cos(a) * r;
+      const ry = f.y + Math.sin(a) * r * 0.5 - t * 32 - 8;
+      ctx.fillStyle = rgba(whiten(f.rgb, 0.55), 0.9 * fade);
+      ctx.beginPath();
+      ctx.moveTo(rx, ry - 5);
+      ctx.lineTo(rx + 3.5, ry);
+      ctx.lineTo(rx, ry + 5);
+      ctx.lineTo(rx - 3.5, ry);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   levelUp(id, now) {
     const p = this.pos(id, null);
     if (!p) return;
@@ -1124,6 +1403,11 @@ export class FX {
           if (k < 1) add(f.cx, f.cy - 8, f.radius * (0.2 + 1.1 * easeOut(k)), 8 * (1 - k));
           break;
         }
+        case 'elemNova': {
+          const k = clamp01(t / 0.65);
+          if (k < 1) add(f.cx, f.cy - 8, f.radius * (0.18 + 1.05 * easeOut(k)), (f.style === 'parry' ? 7 : 5.5) * (1 - k));
+          break;
+        }
         case 'blink': {
           const k = clamp01(t / 0.5);
           if (k < 1) add(f.x1, f.y1 - 18, 10 + 70 * easeOut(k), 6 * (1 - k));
@@ -1176,6 +1460,9 @@ export class FX {
         case 'parry': add(f.x, f.y, 70, f.color, fade, 0.55); break;
         case 'shieldForm': { const p = this.pos(f.src, { x: f.sx, y: f.sy }); add(p.x, p.y - 18, 110, f.color, fade, 0.4); break; }
         case 'nova': add(f.cx, f.cy, f.radius * 1.7, f.color, fade, 0.45); break;
+        case 'elemNova': add(f.cx, f.cy, f.radius * 1.8, f.color, fade, 0.48); break;
+        case 'lightning': add((f.x0 + f.x1) / 2, (f.y0 + f.y1) / 2, 140, f.color, fade, 0.5); break;
+        case 'portalChannel': add(f.x, f.y - 12, f.radius * 2.4, f.color, Math.sin(t * Math.PI) * 0.85, 0.45); break;
         case 'blink': add(f.x1, f.y1 - 18, 130, f.color, fade, 0.5); break;
         case 'axe': {
           const k = clamp01(t);
@@ -1212,6 +1499,8 @@ export class FX {
         case 'ring': this.ring(ctx, f, t); break;
         case 'pillar': this.pillarGround(ctx, f, t); break;
         case 'nova': this.novaGround(ctx, f, t); break;
+        case 'elemNova': this.elemNovaGround(ctx, f, t); break;
+        case 'portalChannel': this.portalChannelGround(ctx, f, t); break;
         case 'rain': this.rainGround(ctx, f, now - f.born); break;
       }
     }
@@ -1235,6 +1524,8 @@ export class FX {
         case 'ring': add(f.x, f.y, f.radius + 6, f.radius * 0.45 + 6); break;
         case 'pillar': { const p = this.pos(f.anchor, f); add(p.x, p.y, 62, 26); break; }
         case 'nova': add(f.cx, f.cy, f.radius * 1.15 + 8, f.radius * 0.55 + 8); break;
+        case 'elemNova': add(f.cx, f.cy, f.radius + 10, f.radius * 0.55 + 10); break;
+        case 'portalChannel': add(f.x, f.y, f.radius + 10, f.radius * 0.65 + 10); break;
         case 'rain': add(f.cx, f.cy, f.radius + 10, f.radius + 10); break;
       }
     }
@@ -1333,6 +1624,8 @@ export class FX {
         case 'shieldForm': this.shieldForm(ctx, f, t); break;
         case 'axe': this.axe(ctx, f, t, now); break;
         case 'bolt': this.bolt(ctx, f, now - f.born); break;
+        case 'lightning': this.lightningBolt(ctx, f, t, now); break;
+        case 'portalChannel': this.portalChannelRunes(ctx, f, t); break;
         case 'rain': this.rainArrows(ctx, f, now - f.born); break;
         case 'warn': this.warnGround(ctx, f, now); break;
         case 'band': this.bandGround(ctx, f, now); break;
@@ -1393,6 +1686,8 @@ export class FX {
           break;
         }
         case 'bolt': add(f.x0, f.y0, 40, 40, 40); add(f.x1, f.y1, 40, 40, 40); break;
+        case 'lightning': add(f.x0, f.y0, 48, 48, 48); add(f.x1, f.y1, 48, 48, 48); break;
+        case 'portalChannel': add(f.x, f.y, f.radius + 16, f.radius + 54, f.radius * 0.6 + 16); break;
         case 'rain':
           add(f.x0, f.y0, 30, RAIN_UP + 30, 30);
           add(f.cx, f.cy, f.radius + 30, RAIN_HEIGHT + 40, f.radius + 20);

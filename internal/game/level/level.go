@@ -20,6 +20,7 @@ import (
 	"github.com/qinbaixi/BtDemo/internal/game/item"
 	"github.com/qinbaixi/BtDemo/internal/game/move"
 	"github.com/qinbaixi/BtDemo/internal/game/nav"
+	"github.com/qinbaixi/BtDemo/internal/game/roguelike"
 	"github.com/qinbaixi/BtDemo/internal/game/spawn"
 	"github.com/qinbaixi/BtDemo/internal/pb"
 )
@@ -50,16 +51,17 @@ const (
 
 // System 是一个副本场景的关卡进度。不是副本的场景也有一个，只处理存档点。
 type System struct {
-	state  *core.State
-	nav    *nav.Map
-	move   *move.System
-	spawn  *spawn.System
-	combat *combat.System
-	items  *item.System
-	scene  *config.Scene
-	rooms  []*room
-	byID   map[string]*room
-	gates  []*gate
+	state     *core.State
+	nav       *nav.Map
+	move      *move.System
+	spawn     *spawn.System
+	combat    *combat.System
+	items     *item.System
+	roguelike *roguelike.System
+	scene     *config.Scene
+	rooms     []*room
+	byID      map[string]*room
+	gates     []*gate
 }
 
 // room 是一个房间的运行状态。
@@ -99,7 +101,8 @@ func GateShapes(layout config.Layout) []nav.Shape {
 	return shapes
 }
 
-// New 创建关卡系统。firstGate 是门在 navMap 障碍物列表里的起始下标（见 GateShapes）。
+// New 创建关卡系统。firstGate 是门在 navMap 障碍物列表里的起始下标（见 GateShapes），
+// tier 为副本难度档位（0 普通 / 1 进阶 / 2 梦魇）。
 func New(
 	state *core.State,
 	navMap *nav.Map,
@@ -107,24 +110,31 @@ func New(
 	spawnSys *spawn.System,
 	combatSys *combat.System,
 	itemSys *item.System,
+	roguelikeSys *roguelike.System,
 	scene *config.Scene,
 	firstGate int,
+	tier int,
 ) *System {
 	sys := &System{
-		state:  state,
-		nav:    navMap,
-		move:   moveSys,
-		spawn:  spawnSys,
-		combat: combatSys,
-		items:  itemSys,
-		scene:  scene,
-		byID:   map[string]*room{},
+		state:     state,
+		nav:       navMap,
+		move:      moveSys,
+		spawn:     spawnSys,
+		combat:    combatSys,
+		items:     itemSys,
+		roguelike: roguelikeSys,
+		scene:     scene,
+		byID:      map[string]*room{},
 	}
 	state.Level = core.Level{}
 	spawnSys.Adopt = sys.adopt
 	if scene == nil || !scene.Dungeon() {
 		return sys
 	}
+	state.Level.Tier = tier
+	state.Level.RoomsTotal = scene.CombatRoomCount()
+	state.Level.RunPhase = core.RunPhaseActive
+	state.Level.StartedAt = state.Now()
 	for i := range scene.Layout.Rooms {
 		area := &scene.Layout.Rooms[i]
 		status := &core.RoomStatus{ID: area.ID}
@@ -151,7 +161,7 @@ func New(
 	return sys
 }
 
-// Tick 在每个 tick 运行：存档点、房间进度、门的开关。players 列出场景里的玩家。
+// Tick 在每个 tick 运行：存档点、开局祝福、房间进度、门的开关。players 列出场景里的玩家。
 func (sys *System) Tick(players func(fn func(*core.Entity))) {
 	var alive []*core.Entity
 	players(func(player *core.Entity) {
@@ -162,6 +172,13 @@ func (sys *System) Tick(players func(fn func(*core.Entity))) {
 	sys.checkpoints(alive)
 	if len(sys.rooms) == 0 {
 		return
+	}
+	if sys.roguelike != nil && sys.state.Level.RunPhase == core.RunPhaseActive && !sys.state.Level.OpeningOffered {
+		for _, player := range alive {
+			if sys.roguelike.TryOpeningBoon(player) {
+				break
+			}
+		}
 	}
 	now := sys.state.Now()
 	for _, current := range sys.rooms {
@@ -222,6 +239,11 @@ func (sys *System) enter(current *room) {
 	}
 	current.status.Phase = core.RoomFight
 	sys.bringPets(current)
+	sys.state.Ents.Each(func(entity *core.Entity) {
+		if entity.Kind == core.KindPlayer && entity.Alive() {
+			combat.GrantRoomShield(sys.state, entity)
+		}
+	})
 	current.emptyAt = 0
 	current.progressAt = sys.state.Now()
 	sys.spawnWave(current, 1)
@@ -312,6 +334,7 @@ func (sys *System) Summon(owner *core.Entity, template string, count int, radius
 			break
 		}
 		monster := sys.spawn.Template(cfg, x, y)
+		sys.scaleForTier(monster)
 		monster.Room = owner.Room
 		monster.SetTarget(owner.Target)
 		sys.adopt(monster)
@@ -331,6 +354,7 @@ func (sys *System) SummonAt(owner *core.Entity, template string, x, y float64) *
 		return nil
 	}
 	monster := sys.spawn.Template(sys.state.Cfg.Templates[template], x, y)
+	sys.scaleForTier(monster)
 	monster.Room = owner.Room
 	monster.SetTarget(owner.Target)
 	sys.adopt(monster)
@@ -348,6 +372,7 @@ func (sys *System) Reassemble(pile *core.Entity, target int) *core.Entity {
 		return nil
 	}
 	risen := sys.spawn.Template(sys.state.Cfg.Templates[pile.Tmpl.Revive], pile.X, pile.Y)
+	sys.scaleForTier(risen)
 	risen.Room = pile.Room
 	risen.SetTarget(target)
 	sys.adopt(risen)
@@ -415,6 +440,32 @@ func (sys *System) unstick(current *room) {
 	}
 }
 
+// scaleForTier 按副本难度档位（Level.Tier > 0）放大怪物最大生命与双攻；
+// Tier == 0（或倍率 10000）完全不变，按下数算的解谜机关（灵火盆、骨堆）不缩放。
+func (sys *System) scaleForTier(monster *core.Entity) {
+	tier := sys.state.Level.Tier
+	if tier <= 0 || monster == nil {
+		return
+	}
+	if monster.Tmpl != nil && (monster.Tmpl.Hits > 0 || monster.Tmpl.HeavyOnly) {
+		return
+	}
+	tierDef, ok := sys.state.Cfg.Roguelike.Tier(tier)
+	if !ok {
+		return
+	}
+	if tierDef.HPMult > 0 && tierDef.HPMult != config.OneHundredPercent {
+		maxHP := max(1, config.ScaleBasisPoints(monster.Attr.MaxHP, tierDef.HPMult))
+		monster.Attr.MaxHP = maxHP
+		monster.SetHP(maxHP)
+		monster.MarkDirty(core.DirtyMaxHP)
+	}
+	if tierDef.AtkMult > 0 && tierDef.AtkMult != config.OneHundredPercent {
+		monster.Attr.Atk = max(1, config.ScaleBasisPoints(monster.Attr.Atk, tierDef.AtkMult))
+		monster.Attr.MAtk = max(1, config.ScaleBasisPoints(monster.Attr.MAtk, tierDef.AtkMult))
+	}
+}
+
 // spawnWave 刷出房间的第 number 波（从 1 开始），刷出来的怪直接盯上离得最近的玩家。
 func (sys *System) spawnWave(current *room, number int) {
 	current.status.Wave = number
@@ -431,6 +482,7 @@ func (sys *System) spawnWave(current *room, number int) {
 				x, y = clampInto(current.area, x, y, spawnInset)
 			}
 			monster := sys.spawn.Template(template, x, y)
+			sys.scaleForTier(monster)
 			monster.Room = current.area.ID
 			if nearest := nearestOf(monster, inside); nearest != nil {
 				monster.SetTarget(nearest.ID)
@@ -472,10 +524,13 @@ func (sys *System) spawnSpot(area *config.RoomArea, players []*core.Entity) (flo
 	return bestX, bestY
 }
 
-// clear 把房间标成清完，给房间里活着的玩家发奖励。
+// clear 把房间标成清完，推进房间计数，给房间里活着的玩家发奖励，并触发肉鸽祝福选择或首领通关结算。
 func (sys *System) clear(current *room) {
 	current.status.Phase = core.RoomClear
 	current.waveAt, current.emptyAt = 0, 0
+	if current.cfg != nil && (len(current.cfg.Waves) > 0 || current.cfg.Boss) {
+		sys.state.Level.RoomsCleared++
+	}
 	sys.state.Level.Version++
 	if current.cfg != nil && current.cfg.Key != "" && !slices.Contains(sys.state.Level.Keys, current.cfg.Key) {
 		sys.state.Level.Keys = append(sys.state.Level.Keys, current.cfg.Key)
@@ -486,10 +541,38 @@ func (sys *System) clear(current *room) {
 	if current.cfg == nil {
 		return
 	}
-	for _, player := range sys.playersInside(current.area) {
+	inside := sys.playersInside(current.area)
+	roguelikeOn := sys.state.Cfg.Roguelike.Enabled()
+	for _, player := range inside {
 		unlockSkins(player, current.cfg.Skins, sys.state.Cfg)
 		if current.cfg.Reward != "" {
-			sys.reward(player, current.cfg.Reward)
+			if !(current.cfg.Reward == config.RewardBoon && current.cfg.BoonOffer && roguelikeOn) {
+				sys.reward(player, current.cfg.Reward)
+			}
+		}
+	}
+	if sys.roguelike == nil {
+		return
+	}
+	if current.cfg.Boss {
+		recipients := inside
+		if len(recipients) == 0 {
+			sys.state.Ents.Each(func(entity *core.Entity) {
+				if entity.Kind == core.KindPlayer && entity.Alive() {
+					recipients = append(recipients, entity)
+				}
+			})
+		}
+		for _, player := range recipients {
+			sys.roguelike.SettleVictory(player)
+		}
+		if sys.state.Level.RunPhase != core.RunPhaseVictory {
+			sys.state.Level.RunPhase = core.RunPhaseVictory
+			sys.state.Level.Version++
+		}
+	} else if current.cfg.BoonOffer && roguelikeOn {
+		for _, player := range inside {
+			sys.roguelike.OfferRoomBoon(player, current.cfg)
 		}
 	}
 }
@@ -570,15 +653,40 @@ func (sys *System) dropRemoved(current *room) {
 	current.monsters = kept
 }
 
+// RefreshGates 立即重新计算每扇门的开关并同步寻路图与版本号（祝福选择完成后调用）。
+func (sys *System) RefreshGates() {
+	if len(sys.gates) == 0 {
+		return
+	}
+	if sys.updateGates() {
+		sys.state.Level.Version++
+	}
+}
+
+// hasPendingOffer 报告场景里是否还有玩家正在选择房间 roomID 的待选祝福。
+func (sys *System) hasPendingOffer(roomID string) bool {
+	if roomID == "" {
+		return false
+	}
+	pending := false
+	sys.state.Ents.Each(func(entity *core.Entity) {
+		if !pending && entity.Kind == core.KindPlayer &&
+			entity.PendingOffer != nil && entity.PendingOffer.RoomID == roomID {
+			pending = true
+		}
+	})
+	return pending
+}
+
 // updateGates 按房间进度算每扇门该开该关，改寻路图；有门变了返回 true。
 //
-//	开着 = after 房间清完了（没写 after 就不管）且 to 房间没在打、没被岔路作废。
+//	开着 = after 房间清完了且没有未完成的祝福三选一（没写 after 就不管）且 to 房间没在打、没被岔路作废。
 func (sys *System) updateGates() bool {
 	changed := false
 	for _, current := range sys.gates {
 		open := true
 		after := sys.byID[current.cfg.After]
-		if after != nil && after.status.Phase != core.RoomClear {
+		if after != nil && (after.status.Phase != core.RoomClear || sys.hasPendingOffer(after.area.ID)) {
 			open = false
 		}
 		if to := sys.byID[current.cfg.To]; to != nil &&

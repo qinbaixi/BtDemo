@@ -15,12 +15,13 @@ import './styles/style.css';
 import './styles/debug.css';
 import './styles/debug-proto.css';
 
-import { faceToward, fxAuras, fxResolve, posOf, QUALITY_NAMES, setQuality, state } from './game/state';
+import { faceToward, fxAuras, fxResolve, onSceneLoaded, posOf, QUALITY_NAMES, setQuality, state } from './game/state';
 import { handleFrame } from './game/sync';
 import { initAudio } from './audio/engine';
-import { castSlot, initInput, resendMove } from './input';
+import { castSlot, initInput, resendMove, syncModalInput } from './input';
 import { createConnection } from './net/connection';
 import { createProtocol } from './net/protocol';
+import type { SceneInfo } from './net/types';
 import { loadArt } from './render/art';
 import { FX } from './render/fx';
 import { updateCamera } from './render/camera';
@@ -30,11 +31,17 @@ import {
   initHud, renderBuffTimes, renderDeath, renderSkillBar, renderTarget, setConn, showToast,
 } from './ui/hud';
 import { initBag } from './ui/bag';
+import { initBoonUI } from './ui/boon';
+import { initExpeditionUI } from './ui/expedition';
 import { initSettingsPanel } from './ui/settings';
 import { initPicker } from './ui/picker';
 import { initLines } from './ui/lines';
 import { initBossBar, renderBossBar } from './ui/boss';
 import { initLevel, renderLevelHud } from './ui/level';
+import { initPortalPrompt, updatePortalPrompt } from './ui/portal-prompt';
+import { initSanctuaryUI } from './ui/sanctuary';
+import { initSettlementUI } from './ui/settlement';
+import { initTransition } from './ui/transition';
 
 declare global {
   interface Window {
@@ -56,6 +63,21 @@ const conn = createConnection(protocol, {
 const debug = createDebug({ send: conn.send, entity: (id: number) => state.ents.get(id) });
 protocol.tap = (dir, type, bytes, obj) => debug.frame(dir, type, bytes, obj);
 
+// updateContextHelp 按当前所在场景更新左下角精简操作提示（主城 / 副本 / 野外）。
+function updateContextHelp(scene: SceneInfo | null): void {
+  const el = document.getElementById('help');
+  if (!el) return;
+  if (scene?.town) {
+    el.textContent = 'WASD 移动 · F 传送门交互 · C 远征 · T 圣坛 · E 背包 · N 线路 · Esc 设置';
+  } else if (scene?.dungeon) {
+    el.textContent = 'WASD 移动 · 左键普攻 · 右键举盾 · JKL/UIO 技能 · E 背包 · H 撤退回城 · Esc 菜单';
+  } else if (scene) {
+    el.textContent = 'WASD 移动 · 左键普攻 · JKL/UIO 技能 · F 传送门 · H 回城 · C 远征 · E 背包 · N 线路 · Esc 设置';
+  } else {
+    el.textContent = 'WASD 移动 · 左键普攻 · JKL/UIO 技能 · E 背包 · Esc 设置';
+  }
+}
+
 // faceInput 让自己的角色朝向按住的左右键，不等服务端位置回来；攻击动作期间先朝着目标，
 // 动作结束后再转回按键方向（被墙挡住走不动时也一样）。
 function faceInput(now: number): void {
@@ -76,6 +98,7 @@ function frame(): void {
   const dt = state.lastFrame ? now - state.lastFrame : 16;
   state.lastFrame = now;
   watchFrameRate(realFrameMs());
+  syncModalInput();
   runPending(now);
   faceInput(now);
   debug.setTarget(state.target);
@@ -91,6 +114,7 @@ function frame(): void {
   renderBuffTimes(now);
   renderLevelHud();
   renderBossBar(dt);
+  updatePortalPrompt(dt);
 }
 
 // realFrameMs 是这一帧的真实时长（帧率监测要真实时间：慢放、暂停时演出时钟的 dt 不准）。
@@ -143,6 +167,14 @@ async function init(): Promise<void> {
   initLines(conn.send);
   initLevel();
   initBossBar();
+  initTransition();
+  initPortalPrompt();
+  initBoonUI();
+  initSettlementUI();
+  initSanctuaryUI();
+  initExpeditionUI();
+  onSceneLoaded(updateContextHelp);
+  updateContextHelp(state.scene);
   await loadArt();   // 美术资源要在建场景、建角色之前就绪
   await initWorld(canvas, document.getElementById('overlay') as HTMLCanvasElement);
   state.fx = new FX(fxResolve, fxAuras);

@@ -440,8 +440,13 @@ h4 {
   .skill:nth-child(n + 4) { transform: translateX(16px); }
 }
 
-/* 帮助栏收窄成两三行，不压住技能栏 */
-.help { max-width: min(330px, calc(50vw - 150px)); line-height: 1.6; }
+/* 帮助栏按当前场景显示精简操作提示，不压住技能栏 */
+.help {
+  max-width: min(460px, calc(50vw - 150px));
+  line-height: 1.5;
+  letter-spacing: 0.4px;
+  color: #c7b89c;
+}
 
 /* 死亡时提示放在上方，给选技能面板让出中间 */
 #death { align-items: center; justify-content: flex-start; flex-direction: column; gap: 12px; padding-top: 10vh; }
@@ -851,6 +856,9 @@ h4 {
 }
 .scene-badge:hover { color: #fff; border-color: var(--gold); }
 .scene-badge::after { content: " ▾"; font-size: 10px; color: var(--muted); }
+.scene-badge.dungeon { cursor: default; }
+.scene-badge.dungeon:hover { color: #fbe9c0; border-color: rgba(224, 178, 90, 0.5); }
+.scene-badge.dungeon::after { display: none; }
 
 .lines-panel {
   top: 46px;
@@ -1021,10 +1029,42 @@ h4 {
   .boss-bar.low .boss-bar-fill { animation: none; }
 }
 @media (max-width: 700px) {
+  .conn { top: 8px; right: 8px; padding: 3px 8px; font-size: 11px; }
+  #hud #debug-btn { top: auto; bottom: 86px; right: 8px; padding: 3px 10px; }
+
+  #panel-self {
+    top: 44px;
+    left: 8px;
+    width: min(210px, calc(100vw - 116px));
+    padding: 7px 9px;
+  }
+  #hud.in-dungeon #panel-self { top: 86px; }
+  #panel-self .head { font-size: 13px; margin-bottom: 5px; }
+  #panel-self .lv { font-size: 11px; }
+  #panel-self .bar { height: 15px; margin-bottom: 4px; }
+  #panel-self .bar.exp { height: 11px; margin-bottom: 4px; }
+  #panel-self .bar .txt { font-size: 10px; }
+  /* 窄屏隐藏冗长的基础/派生属性表（可在装备面板查看），避免压住顶部进度条和右下枢纽栏 */
+  #panel-self .cols,
+  #panel-self > h4 { display: none; }
+  #panel-self .buffs { min-height: 0; gap: 4px; font-size: 11px; }
+  #panel-self .pet-hud { margin-top: 5px; padding-top: 4px; }
+  #panel-self .pet-hud-head { font-size: 11px; margin-bottom: 3px; }
+  #panel-self .pet-hud-state { font-size: 10px; }
+  #panel-self .pet-hud-bar { height: 10px; }
+
   .level-banner-title { font-size: 30px; letter-spacing: 6px; }
   .level-banner-sub { font-size: 13px; }
   .level-progress { top: 38px; font-size: 12px; }
-  .target { top: 64px; }
+  .target {
+    top: 44px;
+    left: auto;
+    right: 8px;
+    transform: none;
+    width: min(154px, calc(100vw - 230px));
+    padding: 6px 8px;
+  }
+  .target .head { font-size: 12px; margin-bottom: 4px; }
   .boss-bar { bottom: 132px; }
   .boss-bar-name { font-size: 15px; letter-spacing: 3px; }
 }

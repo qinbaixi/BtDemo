@@ -74,9 +74,13 @@ type System struct {
 	byToken  map[string]*Session
 	byPlayer map[int]*Session // 玩家实体 ID -> 会话，广播时由格子里的玩家找到会话
 
-	obstacles []*pb.Obstacle // 构建一次，并在每条欢迎消息中发送
-	itemInfos []*pb.ItemInfo // 装备图鉴，构建一次，并在每条欢迎消息中发送
-	petInfos  []*pb.PetInfo  // 宠物图鉴，构建一次，并在每条欢迎消息中发送
+	obstacles   []*pb.Obstacle   // 构建一次，并在每条欢迎消息中发送
+	itemInfos   []*pb.ItemInfo   // 装备图鉴，构建一次，并在每条欢迎消息中发送
+	petInfos    []*pb.PetInfo    // 宠物图鉴，构建一次，并在每条欢迎消息中发送
+	boonDefs    []*pb.BoonDef    // 肉鸽祝福图鉴，构建一次，并在每条欢迎消息中发送
+	talentDefs  []*pb.TalentDef  // 圣坛天赋图鉴，构建一次，并在每条欢迎消息中发送
+	dungeonDefs []*pb.DungeonDef // 副本目录，构建一次，并在每条欢迎消息中发送
+	synergyDefs []*pb.SynergyDef // 流派羁绊图鉴，构建一次，并在每条欢迎消息中发送
 }
 
 // New 创建会话系统，并让它接收 grid 的视野变化。
@@ -106,13 +110,18 @@ func New(
 	sys.obstacles = obstacles(navMap)
 	sys.itemInfos = itemInfos(state.Cfg.Items)
 	sys.petInfos = petInfos(state.Cfg.Pets)
+	sys.boonDefs = boonDefs(&state.Cfg.Roguelike)
+	sys.talentDefs = talentDefs(&state.Cfg.Roguelike)
+	sys.dungeonDefs = dungeonDefs(&state.Cfg.Scenes)
+	sys.synergyDefs = synergyDefs(&state.Cfg.Roguelike)
 	grid.SetWatcher(sys)
 	return sys
 }
 
-// Join 为连接 link 创建新角色：发欢迎消息，再把周围的实体、新手装备、宠物发给它。
+// Join 为连接 link 创建新角色：发欢迎消息，再把周围的实体、新手装备、宠物和元进度发给它。
 func (sys *System) Join(link *Link) *Session {
 	player := sys.spawn.Player() // 加入网格时，周围的玩家就收到了它的 Enter
+	player.BindRoguelike(&sys.state.Cfg.Roguelike)
 	session := &Session{
 		Player:    player,
 		Inbox:     &Inbox{},
@@ -125,12 +134,16 @@ func (sys *System) Join(link *Link) *Session {
 	sys.byToken[session.token] = session
 	sys.byPlayer[player.ID] = session
 	player.CanPick = true // 刚进游戏，放第一个技能之前可以挑技能
+	player.MetaDirty = true
+	if sys.state.Level.InDungeon() {
+		player.RunDirty = true
+	}
 	sys.SendNow(session, &pb.ServerMsg{Msg: &pb.ServerMsg_Welcome{Welcome: sys.welcome(session)}})
 	sys.showAround(session)
 	sys.items.GiveStarter(player)
 	sys.pets.Join(player)
 	sys.publishGear(false)
-	sys.flushFrame(session) // 周围的实体、背包、宠物马上发出去，不等同步帧
+	sys.flushFrame(session) // 周围的实体、背包、宠物、元进度马上发出去，不等同步帧
 	return session
 }
 
@@ -145,6 +158,10 @@ func (sys *System) welcome(session *Session) *pb.Welcome {
 		Obstacles: sys.obstacles,
 		Items:     sys.itemInfos,
 		Pets:      sys.petInfos,
+		Boons:     sys.boonDefs,
+		Talents:   sys.talentDefs,
+		Dungeons:  sys.dungeonDefs,
+		Synergies: sys.synergyDefs,
 	}
 	class := cfg.Player.Class(session.Player.Class)
 	welcome.Skills = skillBar(session.Player.Skills)
@@ -161,18 +178,39 @@ func (sys *System) welcome(session *Session) *pb.Welcome {
 	return welcome
 }
 
+// combatCooldown 是判定脱战的毫秒数（与换线/进副本口径一致）。
+const combatCooldown config.Millis = 5000
+
 // 挑技能被拒绝的原因（以提示消息发给玩家）。
 const (
-	reasonCannotPick = "只能在刚进游戏或死亡时更换技能"
-	reasonBadPick    = "技能选择无效"
-	reasonBadClass   = "职业无效"
+	reasonCannotPick   = "只能在主城、刚进游戏或死亡时更换技能"
+	reasonInCombatPick = "战斗中不能更换职业或技能"
+	reasonBadPick      = "技能选择无效"
+	reasonBadClass     = "职业无效"
 )
+
+func inCombat(entity *core.Entity, now config.Millis) bool {
+	hitRecently := entity.LastHitAt > 0 && now-entity.LastHitAt < combatCooldown
+	dealtRecently := entity.LastDealtAt > 0 && now-entity.LastDealtAt < combatCooldown
+	return hitRecently || dealtRecently
+}
+
+func (sys *System) canPickLoadout(entity *core.Entity, now config.Millis) bool {
+	if entity.CanPick {
+		return true
+	}
+	return sys.host != nil && sys.host.IsTown() && entity.Alive() && !inCombat(entity, now)
+}
 
 // loadout 换上玩家挑的职业和技能：classID 为空表示不换职业；换职业时先换成新职业
 // （外观、属性、技能栏都按新职业），再把 ids 依次放到第 2 格起，第 1 格是职业的普攻。
 // 只能从职业的技能池里挑、不能重复、数量要正好；不满足时返回给玩家看的原因，什么都不改。
 func (sys *System) loadout(entity *core.Entity, classID string, ids []string) string {
-	if !entity.CanPick {
+	now := sys.state.Now()
+	if !sys.canPickLoadout(entity, now) {
+		if sys.host != nil && sys.host.IsTown() && entity.Alive() && inCombat(entity, now) {
+			return reasonInCombatPick
+		}
 		return reasonCannotPick
 	}
 	player := sys.state.Cfg.World.Player
@@ -194,8 +232,12 @@ func (sys *System) loadout(entity *core.Entity, classID string, ids []string) st
 		seen[id] = true
 	}
 	if class.ID != entity.Class {
+		entity.BindRoguelike(&sys.state.Cfg.Roguelike)
 		sys.spawn.ApplyClass(entity, class)
 		sys.items.ClassChanged(entity, class)
+		if sys.host != nil && sys.host.IsTown() && entity.Alive() {
+			entity.SetHP(entity.Attr.MaxHP)
+		}
 		sys.reshow(entity)
 	}
 	skills := []*config.Skill{entity.Skills[0]}
@@ -262,12 +304,16 @@ func (sys *System) CloseAll() {
 	}
 }
 
-// publishGear 把物品和宠物系统留下的变化发出去：每个玩家的提示（Toast）、变了的背包（Inventory）、
-// 宠物状态（PetStatus），外观（皮肤、武器）变了的玩家给周围重发 Enter。
-// urgent 为 true（处理完客户端消息后）时立即发出，让操作马上有回应；
+// publishGear 把物品、宠物和肉鸽系统留下的变化发出去：每个玩家的提示（Toast）、变了的背包（Inventory）、
+// 宠物状态（PetStatus）、元进度（MetaState）、局内肉鸽状态（RunState）以及到达后待推送的结算摘要（RunSummary），
+// 外观（皮肤、武器）变了的玩家给周围重发 Enter。
+// urgent 为 true（处理完客户端消息或到达场景后）时立即发出，让操作马上有回应；
 // 同步帧里调用时随这一帧的包发出（例如战斗里的掉落）。
 func (sys *System) publishGear(urgent bool) {
 	for session := range sys.sessions {
+		if session.link == nil || session.resync {
+			continue
+		}
 		player := session.Player
 		var messages []*pb.ServerMsg
 		for _, text := range player.Notices {
@@ -283,6 +329,23 @@ func (sys *System) publishGear(urgent bool) {
 			player.PetDirty = false
 			status := petStatus(sys.state, player)
 			messages = append(messages, &pb.ServerMsg{Msg: &pb.ServerMsg_PetStatus{PetStatus: status}})
+		}
+		if player.MetaDirty {
+			player.MetaDirty = false
+			meta := metaState(player, sys.state.Cfg)
+			messages = append(messages, &pb.ServerMsg{Msg: &pb.ServerMsg_Meta{Meta: meta}})
+		}
+		if player.RunDirty {
+			player.RunDirty = false
+			if sys.state.Level.InDungeon() {
+				run := runState(player, &sys.state.Cfg.Roguelike)
+				messages = append(messages, &pb.ServerMsg{Msg: &pb.ServerMsg_Run{Run: run}})
+			}
+		}
+		if urgent && player.PendingSummary != nil {
+			summary := player.PendingSummary
+			player.PendingSummary = nil
+			messages = append(messages, &pb.ServerMsg{Msg: &pb.ServerMsg_Summary{Summary: summary}})
 		}
 		if player.LookDirty {
 			player.LookDirty = false
@@ -406,6 +469,70 @@ func (sys *System) apply(session *Session, msg *pb.ClientMsg) {
 		if reason != "" {
 			sys.toast(session, reason)
 		}
+	case *pb.ClientMsg_InteractPortal:
+		reason := reasonNoLines
+		if sys.host != nil {
+			reason = sys.host.InteractPortal(session, body.InteractPortal.GetTo())
+		}
+		if reason != "" {
+			sys.toast(session, reason)
+		}
+	case *pb.ClientMsg_EnterDungeon:
+		reason := reasonNoLines
+		if sys.host != nil {
+			reason = sys.host.EnterDungeon(
+				session,
+				body.EnterDungeon.GetScene(),
+				int(body.EnterDungeon.GetTier()),
+			)
+		}
+		if reason != "" {
+			sys.toast(session, reason)
+		}
+	case *pb.ClientMsg_ReturnTown:
+		reason := reasonNoLines
+		if sys.host != nil {
+			reason = sys.host.ReturnTown(session, body.ReturnTown.GetRetry())
+		}
+		if reason != "" {
+			sys.toast(session, reason)
+		}
+	case *pb.ClientMsg_PickBoon:
+		reason := reasonNoOffer
+		if sys.host != nil {
+			reason = sys.host.PickBoon(session, body.PickBoon.GetBoonId(), body.PickBoon.GetSkip())
+		}
+		if reason != "" {
+			sys.toast(session, reason)
+		} else {
+			session.selfSent = nil
+		}
+	case *pb.ClientMsg_RerollBoon:
+		reason := reasonNoOffer
+		if sys.host != nil {
+			reason = sys.host.RerollBoon(session)
+		}
+		if reason != "" {
+			sys.toast(session, reason)
+		}
+	case *pb.ClientMsg_BuyTalent:
+		reason := reasonNoLines
+		if sys.host != nil {
+			reason = sys.host.BuyTalent(session, body.BuyTalent.GetTalentId())
+		}
+		if reason != "" {
+			sys.toast(session, reason)
+		} else {
+			session.selfSent = nil
+		}
+	case *pb.ClientMsg_SalvageItem:
+		reason := reasonNoLines
+		if sys.host != nil {
+			reason = sys.host.SalvageItem(session, int(body.SalvageItem.GetUid()))
+		}
+		if reason != "" {
+			sys.toast(session, reason)
+		}
 	}
 }
 
@@ -456,7 +583,7 @@ func (sys *System) Flush() {
 	sys.state.Events.Clear()
 	now := sys.state.Now()
 	for session := range sys.sessions {
-		current := selfInfo(session.Player, now)
+		current := selfInfo(session.Player, now, sys.canPickLoadout(session.Player, now))
 		if delta := selfDelta(session.selfSent, current); delta != nil {
 			sys.SendTo(session, &pb.ServerMsg{Msg: &pb.ServerMsg_Self{Self: delta}})
 		}
@@ -472,6 +599,11 @@ func (sys *System) Flush() {
 				sys.SendTo(session, &pb.ServerMsg{Msg: &pb.ServerMsg_Level{Level: level}})
 			}
 			session.levelSent = version
+		}
+		if session.link != nil && !session.resync && session.Player.PendingSummary != nil {
+			summary := session.Player.PendingSummary
+			session.Player.PendingSummary = nil
+			sys.SendTo(session, &pb.ServerMsg{Msg: &pb.ServerMsg_Summary{Summary: summary}})
 		}
 		if watched := sys.state.Ents.Get(session.Watch); watched != nil && sys.grid.CanSee(session.Player, watched) {
 			trace := sys.aiSys.Trace(watched, session.defSent)

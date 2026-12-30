@@ -6,15 +6,21 @@ import { castBusy, predictCast } from './game/events';
 import { MOVE_DIR, SKILL_KEYS } from './game/config';
 import { clamp, hypot } from './game/math';
 import {
-  cdRemaining, headY, posOf, QUALITY_NAMES, setQuality, state, type ClientEntity, type Point, type Quality,
+  cdRemaining, hasBlockingModal, headY, posOf, QUALITY_NAMES, setQuality, state,
+  type ClientEntity, type Point, type Quality,
 } from './game/state';
 import type { ClientMessage, SkillInfo } from './net/types';
 import type { Debug } from './ui/debug';
 import { showToast } from './ui/hud';
 import { bagKey, toggleBag } from './ui/bag';
+import { handleBoonKey } from './ui/boon';
+import { handleExpeditionKey, toggleExpedition } from './ui/expedition';
 import { linesKey, toggleLines } from './ui/lines';
 import { pickerKey } from './ui/picker';
-import { refreshSettingsPanel, toggleSettings, closeSettingsPanel } from './ui/settings';
+import { handlePortalKey } from './ui/portal-prompt';
+import { handleSanctuaryKey, toggleSanctuary } from './ui/sanctuary';
+import { closeSettingsPanel, refreshSettingsPanel, toggleSettings } from './ui/settings';
+import { handleSettlementKey, isRetreatConfirmOpen, openRetreatConfirm } from './ui/settlement';
 
 // 切换画质时提示每一档有什么
 const QUALITY_DETAIL: Record<Quality, string> = {
@@ -32,8 +38,21 @@ export interface InputDeps {
 const keys = new Set<string>();   // 按住的 KeyboardEvent.code
 let lastMove = '';
 let deps: InputDeps;
+let wasModalBlocking = false;
+
+function isModalBlocking(): boolean {
+  return hasBlockingModal() || isRetreatConfirmOpen();
+}
+
+// syncModalInput 每帧检测是否有阻塞弹窗刚打开：一旦打开立刻停步、取消普攻与举盾，避免角色在弹窗下继续移动。
+export function syncModalInput(): void {
+  const blocked = isModalBlocking();
+  if (blocked && !wasModalBlocking) releaseKeys();
+  wasModalBlocking = blocked;
+}
 
 function currentMove(): { dx: number; dy: number } {
+  if (isModalBlocking()) return { dx: 0, dy: 0 };
   let dx = 0;
   let dy = 0;
   for (const c of keys) {
@@ -44,6 +63,7 @@ function currentMove(): { dx: number; dy: number } {
 }
 
 function sendMove(force = false): void {
+  if (!deps) return;
   const { dx, dy } = currentMove();
   const key = `${dx},${dy}`;
   if (!force && key === lastMove) return;
@@ -64,7 +84,7 @@ export function resendMove(): void {
 
 export function castSlot(slot: number): void {
   const skill = state.skillBySlot[slot];
-  if (!skill || state.pickerOpen || state.bagOpen) return;   // 挑技能时不放技能（放了就不能再换了），开着装备面板时也不放
+  if (!skill || isModalBlocking()) return;   // 弹窗打开时不放技能
   if (blocking) { showToast('格挡中不能出招'); play('ui.deny', { bus: 'ui' }); return; }   // 服务端也会拒绝，这里省一次来回
   const now = gameNow();
   if (stunned(now)) return;   // 硬直中服务端不收，按了也没用
@@ -146,7 +166,7 @@ function attackTarget(now: number): ClientEntity | null {
 function tryAttack(): void {
   const now = gameNow();
   const sk = state.skillBySlot[ATTACK_SLOT];
-  if (!sk || state.pickerOpen || state.bagOpen || blocking || stunned(now) || castBusy(now) || cdRemaining(sk.id, now) > 0.03) return;
+  if (!sk || isModalBlocking() || blocking || stunned(now) || castBusy(now) || cdRemaining(sk.id, now) > 0.03) return;
   const t = attackTarget(now);
   if (!t) return;
   if (t.id !== state.target) state.target = t.id;
@@ -186,7 +206,7 @@ function canRaise(now: number): boolean {
 }
 
 function setBlock(on: boolean): void {
-  if (on && !state.canBlock) return;   // 这个职业没有盾，右键不格挡
+  if (on && (!state.canBlock || isModalBlocking())) return;   // 没有盾或弹窗开着时不举盾
   if (blocking === on) return;
   if (on && !canRaise(gameNow())) return;
   blocking = on;
@@ -238,6 +258,10 @@ function onKeyDown(e: KeyboardEvent): void {
   if (t instanceof HTMLTextAreaElement || (t instanceof HTMLInputElement && !['checkbox', 'button'].includes(t.type))) return;
   if (MOVE_DIR[e.code]) {
     e.preventDefault();
+    if (isModalBlocking()) {
+      if (keys.size) releaseKeys();
+      return;
+    }
     if (!keys.has(e.code)) {
       keys.add(e.code);
       sendMove();
@@ -245,6 +269,28 @@ function onKeyDown(e: KeyboardEvent): void {
     return;
   }
   if (e.repeat) return;
+
+  // 1. 副本结算 & 撤退确认弹窗（最高优先级）
+  if ((state.summaryOpen || isRetreatConfirmOpen()) && handleSettlementKey(e.code)) {
+    e.preventDefault();
+    return;
+  }
+  // 2. 肉鸽祝福三选一弹窗
+  if (state.boonOpen && handleBoonKey(e.code)) {
+    e.preventDefault();
+    return;
+  }
+  // 3. 主城庇护圣坛弹窗
+  if (state.sanctuaryOpen && handleSanctuaryKey(e.code)) {
+    e.preventDefault();
+    return;
+  }
+  // 4. 远征公告板弹窗
+  if (state.expeditionOpen && handleExpeditionKey(e.code)) {
+    e.preventDefault();
+    return;
+  }
+  // 5. 既有选技能 / 装备 / 线路弹窗
   if (state.pickerOpen && pickerKey(e.code)) {
     e.preventDefault();
     return;
@@ -257,26 +303,66 @@ function onKeyDown(e: KeyboardEvent): void {
     e.preventDefault();
     return;
   }
-  if (e.code === 'KeyN') {
-    closeSettingsPanel();   // 面板同时只开一个
-    if (!state.pickerOpen) toggleLines();
-    return;
-  }
-  if (e.code === 'KeyE') {
-    closeSettingsPanel();
-    if (!state.pickerOpen) toggleBag();   // 选技能面板开着时先选完技能
-    return;
-  }
-  // Esc 先关选技能、装备、线路面板（上面已经处理），都没开才开关设置面板
-  if (e.code === 'Escape') {
-    toggleSettings();
-    return;
-  }
+
+  // 全局音频与调试快捷键
   if (e.code === 'KeyM') {
     const muted = toggleMute();
     refreshSettingsPanel();   // 设置面板开着时同步静音勾选框
     if (!muted) play('ui.toggle', { bus: 'ui' });
     showToast(muted ? '音效已关闭（按 M 打开）' : '音效已打开');
+    return;
+  }
+  if (e.code === 'Backquote') {
+    deps.debug.toggle();
+    return;
+  }
+
+  // 有任何阻塞弹窗打开时，不再向下穿透到场景快捷键、设置或技能施放
+  if (isModalBlocking()) return;
+
+  // 6. 无弹窗时的全局交互与功能快捷键
+  if (e.code === 'KeyF' || e.code === 'BracketLeft' || e.code === 'BracketRight') {
+    if (handlePortalKey(e.code)) {
+      e.preventDefault();
+      return;
+    }
+  }
+  if (e.code === 'KeyH') {
+    if (state.scene && !state.scene.town) {
+      closeSettingsPanel();
+      releaseKeys();
+      openRetreatConfirm();
+      e.preventDefault();
+    }
+    return;
+  }
+  if (e.code === 'KeyT') {
+    closeSettingsPanel();
+    releaseKeys();
+    toggleSanctuary();
+    e.preventDefault();
+    return;
+  }
+  if (e.code === 'KeyC') {
+    closeSettingsPanel();
+    releaseKeys();
+    toggleExpedition();
+    e.preventDefault();
+    return;
+  }
+  if (e.code === 'KeyN') {
+    closeSettingsPanel();   // 面板同时只开一个
+    toggleLines();
+    return;
+  }
+  if (e.code === 'KeyE') {
+    closeSettingsPanel();
+    toggleBag();
+    return;
+  }
+  // Esc 在没有其他弹窗打开时开关设置面板
+  if (e.code === 'Escape') {
+    toggleSettings();
     return;
   }
   if (e.code === 'KeyG') {
@@ -295,10 +381,6 @@ function onKeyDown(e: KeyboardEvent): void {
   if (e.code === 'KeyB') {
     state.post = !state.post;
     showToast((state.post ? '泛光和调色：开' : '泛光和调色：关') + (state.hq ? '' : '（低画质下不生效，按 Q 切到中或高画质）'));
-    return;
-  }
-  if (e.code === 'Backquote') {
-    deps.debug.toggle();
     return;
   }
   const slot = SKILL_KEYS.indexOf(e.code);
@@ -328,6 +410,7 @@ export function initInput(d: InputDeps): void {
   deps = d;
   const { canvas } = d;
   canvas.addEventListener('mousedown', (ev) => {
+    if (isModalBlocking()) return;
     if (ev.button === 2) {                  // 右键按住格挡
       ev.preventDefault();
       setBlock(true);
@@ -357,6 +440,10 @@ export function initInput(d: InputDeps): void {
   });
   canvas.addEventListener('contextmenu', (ev) => ev.preventDefault());
   canvas.addEventListener('mousemove', (ev) => {
+    if (isModalBlocking()) {
+      canvas.style.cursor = 'default';
+      return;
+    }
     const w = toWorld(ev);
     canvas.style.cursor = pickEntity(w.x, w.y, gameNow()) ? 'pointer' : 'default';
   });

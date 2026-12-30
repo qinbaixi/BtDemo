@@ -34,7 +34,18 @@ export interface HitContext {
   knock: { x: number; y: number; ms: number } | null;   // 服务端的真实击退：落点和用时（完美格挡时是攻击者的）
   stunMs: number;      // 服务端给的硬直（完美格挡时是攻击者的）
   wall: boolean;       // 被打到撞墙
+  proc?: string;       // 装备或肉鸽祝福触发的衍生伤害类型（chain_lightning / flame_nova / parry_nova…）
 }
+
+// 肉鸽祝福衍生伤害的微震屏与触觉强度：保持克制爽快，不喧宾夺主
+const PROC_FEEDBACK: Record<string, { shake: number; rumble: number; rumbleMs: number; zoom?: number }> = {
+  chain_lightning: { shake: 1.8, rumble: 0.18, rumbleMs: 36 },
+  flame_nova:      { shake: 2.8, rumble: 0.28, rumbleMs: 55 },
+  dash_nova:       { shake: 2.4, rumble: 0.24, rumbleMs: 48 },
+  frost_nova:      { shake: 2.2, rumble: 0.22, rumbleMs: 46 },
+  shatter:         { shake: 2.0, rumble: 0.2, rumbleMs: 42 },
+  parry_nova:      { shake: 3.6, rumble: 0.4, rumbleMs: 70, zoom: 0.018 },
+};
 
 const BYSTANDER_GAIN = 0.35;   // 别人之间的命中：声音约 -9dB
 const DRAG_MIN_PX = 20;        // 击退超过这么远才在地上蹭出拖痕
@@ -70,6 +81,10 @@ export function buildHit(ev: GameEvent): HitContext | null {
   const feel = { ...skillFeel(ev.skill, ev.proc, lastCastFx.get(srcId)) };
   if (ev.weight && ev.weight in PROFILES) feel.tier = ev.weight as Tier;
   let weapon = feel.weapon;
+  // 肉鸽祝福衍生伤害的武器音色与地面印记映射
+  if (ev.proc === 'flame_nova' || ev.proc === 'dash_nova' || ev.proc === 'bonus_magic') weapon = 'fire';
+  else if (ev.proc === 'frost_nova' || ev.proc === 'shatter') weapon = 'frost';
+  else if (ev.proc === 'parry_nova') weapon = 'blunt';
   // 武器着火时，刀剑和钝器打出来是火焰声
   if (src && src.looks & LOOK_FIRE && (weapon === 'blade' || weapon === 'blunt') && !ev.proc) weapon = 'fire';
   // cover（打在掩体上）在 game/events.ts 里单独处理，不走这里
@@ -94,6 +109,7 @@ export function buildHit(ev: GameEvent): HitContext | null {
       : null,
     stunMs: (ev.stun || 0) * 1000,
     wall: !!ev.wall,
+    proc: ev.proc,
   };
 }
 
@@ -144,18 +160,21 @@ export function playHit(hit: HitContext, now: number): number {
     if ((hit.mine || hit.hurtMe) && state.fx) state.fx.shake = Math.max(state.fx.shake, 3);
   }
 
-  // 时间：受击者停住；近战的攻击者也停（远程的箭飞到时攻击动作早就结束了）
-  const stop = profile.hitStopMs + (crit ? CRIT.hitStopMs : 0);
+  // 时间：受击者停住；近战的攻击者也停（远程箭、肉鸽衍生伤害不卡住玩家自身动作）
+  const stop = (hit.proc ? Math.round(profile.hitStopMs * 0.5) : profile.hitStopMs) + (crit ? CRIT.hitStopMs : 0);
   target.freezeUntil = Math.max(target.freezeUntil, now + stop);
   const srcPos = src ? posOf(src, now) : null;
-  if (src && srcPos && src !== target && hypot(srcPos.x, srcPos.y, tp.x, tp.y) < 140) {
+  if (!hit.proc && src && srcPos && src !== target && hypot(srcPos.x, srcPos.y, tp.x, tp.y) < 140) {
     src.freezeUntil = Math.max(src.freezeUntil, now + stop);
   }
 
   // 镜头：只在自己打人或被打时动
+  const procFeedback = hit.proc ? PROC_FEEDBACK[hit.proc] : undefined;
   if (hit.srcId !== 0 && hit.srcId === state.myId && !hit.hurtMe) {
-    kick(dx, dy, profile.kickOut * (crit ? CRIT.kickScale : 1), now);
+    const kickScale = hit.proc ? 0.55 : 1;
+    kick(dx, dy, profile.kickOut * kickScale * (crit ? CRIT.kickScale : 1), now);
     if (crit) cameraPunch(CRIT.zoom);
+    else if (procFeedback?.zoom) cameraPunch(procFeedback.zoom);
     // 一次范围技能同时打中好几个只算一击（同一时刻的命中合并）
     const combo = state.combo;
     if (hit.damage > 0 && now - combo.at > 1) {
@@ -166,10 +185,15 @@ export function playHit(hit: HitContext, now: number): number {
     kick(dx, dy, profile.kickIn * (crit ? CRIT.kickScale : 1), now);
     if (hit.damage > 0) state.hurtAt = now;
   }
-  if ((hit.mine || hit.hurtMe) && profile.shake > 0 && state.fx) state.fx.shake = Math.max(state.fx.shake, profile.shake);
+  const wantShake = Math.max(profile.shake, hit.mine && procFeedback ? procFeedback.shake : 0);
+  if ((hit.mine || hit.hurtMe) && wantShake > 0 && state.fx) state.fx.shake = Math.max(state.fx.shake, wantShake);
   // 手柄 / 手机震动和压低环境声：只在自己参与时
   if (hit.mine || hit.hurtMe) {
-    rumble(profile.rumble * (crit ? 1.3 : 1) * (hit.hurtMe ? 1 : 0.75), 40 + stop * 0.8, now);
+    if (procFeedback && hit.mine) {
+      rumble(procFeedback.rumble * (crit ? 1.2 : 1), procFeedback.rumbleMs, now);
+    } else {
+      rumble(profile.rumble * (crit ? 1.3 : 1) * (hit.hurtMe ? 1 : 0.75), 40 + stop * 0.8, now);
+    }
     duck(profile.duck, 300);
   }
 
@@ -283,7 +307,10 @@ function hitSound(hit: HitContext, x: number, y: number): void {
     if (hit.damage > 0) play(`hit.${hit.weapon}.${MODEL_MATERIAL[hit.target.model] ?? 'flesh'}.${hit.tier}`, { ...where, gain: where.gain * 0.6 });
     return;
   }
-  if (hit.damage > 0) play(`hit.${hit.weapon}.${hit.material}.${hit.tier}`, where);
+  if (hit.damage > 0) {
+    const procDamp = hit.proc && PROC_FEEDBACK[hit.proc] ? 0.5 : 1;
+    play(`hit.${hit.weapon}.${hit.material}.${hit.tier}`, { ...where, gain: where.gain * procDamp });
+  }
   if (hit.crit) play('hit.crit', where);
   if (hit.absorbed) play('shield.hit', where);
 }

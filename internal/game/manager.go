@@ -76,7 +76,7 @@ func NewManager(cfg *config.Config, seed int64) (*Manager, error) {
 	}
 	for _, template := range cfg.Scenes.List {
 		for len(manager.lines[template.ID]) < template.Lines.Min {
-			if _, err := manager.openLine(template); err != nil {
+			if _, err := manager.openLine(template, 0); err != nil {
 				return nil, err
 			}
 		}
@@ -110,8 +110,8 @@ func (manager *Manager) Run(ctx context.Context) {
 	manager.running.Wait()
 }
 
-// openLine 给场景模板 template 开一条新线，线号取最小的空号。须拿着锁调用。
-func (manager *Manager) openLine(template *config.Scene) (*line, error) {
+// openLine 给场景模板 template 开一条新线，线号取最小的空号。tier 仅用于副本难度档位。须拿着锁调用。
+func (manager *Manager) openLine(template *config.Scene, tier int) (*line, error) {
 	number := 1
 	for _, existing := range manager.lines[template.ID] {
 		if existing.scene.Line == number {
@@ -129,6 +129,7 @@ func (manager *Manager) openLine(template *config.Scene) (*line, error) {
 		state,
 		template,
 		number,
+		tier,
 		nav.ShapesFromLayout(template.Cfg.Layout),
 		manager,
 	)
@@ -186,11 +187,11 @@ const (
 )
 
 // pick 选场景模板 templateID 的一条线给一个要进来的角色。须拿着锁调用。
-//   - 副本：每次都开新的一份；
+//   - 副本：每次都开新的一份（带上难度档位 tier）；
 //   - wantLine > 0：就要这条线，不存在或满了（hard）返回原因；
 //   - 否则：在没超过 soft 的线里选人最多的，让每条线都热闹；都超过了就开新线；
 //     开不了新线时选没满（hard）的线里人最少的。
-func (manager *Manager) pick(templateID string, wantLine int) (*line, string) {
+func (manager *Manager) pick(templateID string, wantLine int, tier int) (*line, string) {
 	template := manager.cfg.Scenes.Scene(templateID)
 	if template == nil {
 		return nil, reasonNoSuchLine
@@ -202,7 +203,7 @@ func (manager *Manager) pick(templateID string, wantLine int) (*line, string) {
 		if wantLine > 0 {
 			return nil, reasonNoSuchLine
 		}
-		opened, err := manager.openLine(template)
+		opened, err := manager.openLine(template, tier)
 		if err != nil {
 			log.Printf("scene %s: %v", templateID, err)
 			return nil, reasonLineFull
@@ -230,7 +231,7 @@ func (manager *Manager) pick(templateID string, wantLine int) (*line, string) {
 	if best != nil {
 		return best, ""
 	}
-	opened, err := manager.openLine(template)
+	opened, err := manager.openLine(template, 0)
 	if err == nil {
 		return opened, ""
 	}
@@ -303,7 +304,7 @@ func (manager *Manager) attach(link *session.Link, token string, reply chan<- *S
 
 // join 在默认场景创建新角色。须拿着锁调用。
 func (manager *Manager) join(link *session.Link, reply chan<- *Session) {
-	target, _ := manager.pick(manager.cfg.Scenes.Default, 0)
+	target, _ := manager.pick(manager.cfg.Scenes.Default, 0, 0)
 	if target == nil {
 		reply <- nil
 		return
@@ -383,13 +384,13 @@ func (manager *Manager) canEnter(templateID string, wantLine int) string {
 	if wantLine == 0 {
 		return ""
 	}
-	_, reason := manager.pick(templateID, wantLine)
+	_, reason := manager.pick(templateID, wantLine, 0)
 	return reason
 }
 
 // depart 在源场景交出角色之后调用：选好目标线，角色进入迁移途中，从现在起归 Manager。
-// 指定的线这时满了就改去别的线。返回 nil 表示正在停服，角色已经删掉。
-func (manager *Manager) depart(client *Session, templateID string, wantLine int) *Scene {
+// 指定的线这时满了就改去别的线。tier 仅对副本生效。返回 nil 表示正在停服，角色已经删掉。
+func (manager *Manager) depart(client *Session, templateID string, wantLine int, tier int) *Scene {
 	manager.mutex.Lock()
 	defer manager.mutex.Unlock()
 	found := manager.routes[client.Token()]
@@ -397,9 +398,9 @@ func (manager *Manager) depart(client *Session, templateID string, wantLine int)
 		return nil
 	}
 	found.line.depart()
-	target, reason := manager.pick(templateID, wantLine)
+	target, reason := manager.pick(templateID, wantLine, tier)
 	if reason != "" && wantLine > 0 {
-		target, _ = manager.pick(templateID, 0)
+		target, _ = manager.pick(templateID, 0, tier)
 	}
 	if manager.stopped || target == nil {
 		delete(manager.routes, client.Token())

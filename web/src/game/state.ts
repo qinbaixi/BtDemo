@@ -7,14 +7,33 @@ import type { createScenery } from '../render/scenery';
 import type { ClientLevel } from '../ui/level';
 import type {
   ClassInfo,
-  EntityInfo, EntityKind, EntityState, ItemInfo, ItemSlotted, Obstacle, PetInfo, SceneInfo, SelfInfo, SkillInfo, SkinInfo, ZoneInfo,
+  EntityInfo, EntityKind, EntityState, ItemInfo, ItemSlotted, MetaState, Obstacle, PetInfo,
+  RunPhase, RunState, RunSummary, SceneInfo, SelfInfo, SkillInfo, SkinInfo, TravelMsg, ZoneInfo,
 } from '../net/types';
 import { ATTACK_MS, KIND_COLOR, LERP_MS, MODEL_H, MODEL_SCALE } from './config';
 import { clamp, lerp } from './math';
 
+export type { MetaState, RunState, RunSummary };
 export type Scenery = ReturnType<typeof createScenery>;
 
 export interface Point { x: number; y: number }
+
+export interface Waypoint {
+  x: number;
+  y: number;
+  label: string;
+}
+
+// LevelStateClient 在 ui/level.ts 的 ClientLevel 基础上补充本局统计字段，由 sync.ts 同步。
+export interface LevelStateClient extends ClientLevel {
+  runPhase?: RunPhase;
+  kills?: number;
+  deaths?: number;
+  roomsCleared?: number;
+  roomsTotal?: number;
+  startedAt?: number;   // 副本开始时的本地时间（gameNow() ms），0 = 未开始
+  tier?: number;
+}
 
 // 客户端里的一个实体：服务端同步来的字段 + 插值和动画状态。
 export interface ClientEntity {
@@ -104,13 +123,21 @@ export interface State {
   pickerOpen: boolean;            // 选技能面板开着（这时不放技能）
   bagOpen: boolean;               // 装备面板开着（这时也不放技能）
   linesOpen: boolean;             // 线路面板开着
+  boonOpen: boolean;              // 肉鸽祝福三选一面板开着
+  summaryOpen: boolean;           // 副本结算面板开着
+  sanctuaryOpen: boolean;         // 主城圣坛天赋面板开着
+  expeditionOpen: boolean;        // 主城远征公告板开着
   items: Map<string, ItemInfo>;   // 全部装备种类（welcome 里带的），id -> ItemInfo
   inventory: { items: ItemSlotted[]; capacity: number };   // 自己的背包和身上的装备（服务端 Inventory 整份）
   skins: SkinInfo[];              // 当前职业的外观（从 classes 里取，第一个是默认）
   mySkin: string;                 // 自己现在的外观 id（空 = 默认），以服务端发来的自己的 Enter 为准
   pets: PetInfo[];                // 可以带的宠物（welcome 里带的，第一个是默认）
   scene: SceneInfo | null;        // 所在的场景和线（welcome 里带的），传送门也在里面
-  level: ClientLevel | null;      // 副本进度（服务端 LevelState），不在副本里为 null
+  level: LevelStateClient | null; // 副本进度与本局统计（服务端 LevelState），不在副本里为 null
+  run: RunState | null;           // 当前肉鸽副本构筑、待选祝福、重随次数与羁绊，不在副本里为 null
+  summary: RunSummary | null;     // 最近一次副本结算摘要（通关或撤退回城），可通过 dismissSummary 关闭
+  meta: MetaState;                // 持久局外养成：魂晶、圣坛天赋等级 Map、副本战绩 Map
+  waypoint: Waypoint | null;      // 远征公告板 / 主城路牌指引目标坐标
   myPet: string;                  // 自己选的宠物 id（空 = 不带），以服务端 PetStatus 为准
   petEntity: number;              // 自己宠物的实体 id（没在视野或没召唤为 0）
   petRespawnAt: number;           // 宠物复活的时间（演出时钟 gameNow()），0 = 没在复活中
@@ -189,6 +216,10 @@ export const state: State = {
   pickerOpen: false,
   bagOpen: false,
   linesOpen: false,
+  boonOpen: false,
+  summaryOpen: false,
+  sanctuaryOpen: false,
+  expeditionOpen: false,
   items: new Map(),
   inventory: { items: [], capacity: 0 },
   skins: [],
@@ -196,6 +227,10 @@ export const state: State = {
   pets: [],
   scene: null,
   level: null,
+  run: null,
+  summary: null,
+  meta: { shards: 0, talents: new Map(), records: new Map() },
+  waypoint: null,
   myPet: '',
   petEntity: 0,
   petRespawnAt: 0,
@@ -363,4 +398,126 @@ export function localTime(serverTime: number): number {
 export function setQuality(quality: Quality): void {
   state.quality = quality;
   state.hq = quality !== 'low';
+}
+
+// ---------- 状态辅助与订阅总线（供 UI / 渲染 / 音频模块解耦订阅，避免循环依赖） ----------
+
+export interface SceneReadyEvent {
+  scene: SceneInfo | null;
+  travel: TravelMsg | null;
+  resumed: boolean;
+}
+
+export interface BoonPickedEvent {
+  boonId: string;
+  stacks: number;
+  skipped: boolean;
+}
+
+export interface GameEventMap {
+  travelStart: TravelMsg;
+  sceneReady: SceneReadyEvent;
+  sceneLoaded: SceneInfo | null;
+  runState: RunState | null;
+  runSummary: RunSummary | null;
+  metaState: MetaState;
+  boonPicked: BoonPickedEvent;
+  levelUpdate: LevelStateClient | null;
+  selfUpdate: SelfInfo;
+  waypointChange: Waypoint | null;
+}
+
+type ListenerMap = { [K in keyof GameEventMap]: Set<(payload: GameEventMap[K]) => void> };
+
+const listeners: ListenerMap = {
+  travelStart: new Set(),
+  sceneReady: new Set(),
+  sceneLoaded: new Set(),
+  runState: new Set(),
+  runSummary: new Set(),
+  metaState: new Set(),
+  boonPicked: new Set(),
+  levelUpdate: new Set(),
+  selfUpdate: new Set(),
+  waypointChange: new Set(),
+};
+
+export function onGameEvent<K extends keyof GameEventMap>(
+  event: K,
+  fn: (payload: GameEventMap[K]) => void,
+): () => void {
+  listeners[event].add(fn);
+  return () => { listeners[event].delete(fn); };
+}
+
+export function emitGameEvent<K extends keyof GameEventMap>(event: K, payload: GameEventMap[K]): void {
+  for (const fn of [...listeners[event]]) {
+    try {
+      fn(payload);
+    } catch (err) {
+      console.error(`事件监听器异常 (${event})`, err);
+    }
+  }
+}
+
+export function onTravelStart(fn: (msg: TravelMsg) => void): () => void {
+  return onGameEvent('travelStart', fn);
+}
+
+export function onSceneReady(fn: (info: SceneReadyEvent) => void): () => void {
+  return onGameEvent('sceneReady', fn);
+}
+
+export function onSceneLoaded(fn: (scene: SceneInfo | null) => void): () => void {
+  return onGameEvent('sceneLoaded', fn);
+}
+
+export function onRunState(fn: (run: RunState | null) => void): () => void {
+  return onGameEvent('runState', fn);
+}
+
+export function onRunSummary(fn: (summary: RunSummary | null) => void): () => void {
+  return onGameEvent('runSummary', fn);
+}
+
+export function onMetaState(fn: (meta: MetaState) => void): () => void {
+  return onGameEvent('metaState', fn);
+}
+
+export function onBoonPicked(fn: (info: BoonPickedEvent) => void): () => void {
+  return onGameEvent('boonPicked', fn);
+}
+
+export function onLevelUpdate(fn: (level: LevelStateClient | null) => void): () => void {
+  return onGameEvent('levelUpdate', fn);
+}
+
+export function onSelfUpdate(fn: (self: SelfInfo) => void): () => void {
+  return onGameEvent('selfUpdate', fn);
+}
+
+export function onWaypointChange(fn: (wp: Waypoint | null) => void): () => void {
+  return onGameEvent('waypointChange', fn);
+}
+
+export function setWaypoint(wp: Waypoint | null): void {
+  state.waypoint = wp;
+  emitGameEvent('waypointChange', wp);
+}
+
+export function clearWaypoint(): void {
+  if (!state.waypoint) return;
+  setWaypoint(null);
+}
+
+export function dismissSummary(): void {
+  if (!state.summary && !state.summaryOpen) return;
+  state.summary = null;
+  state.summaryOpen = false;
+  emitGameEvent('runSummary', null);
+}
+
+export function hasBlockingModal(): boolean {
+  return state.pickerOpen || state.bagOpen || state.linesOpen
+    || state.boonOpen || state.summaryOpen || state.sanctuaryOpen || state.expeditionOpen;
 }

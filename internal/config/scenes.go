@@ -44,6 +44,15 @@ type Scene struct {
 	Lines LineRules `yaml:"lines"`
 	// Kind 是场景的种类：不写是开放的野外场景（分线），dungeon 是副本（每个进来的玩家单独开一份），见 level.go
 	Kind string `yaml:"kind"`
+	// Town 表示这个场景是不是主城/庇护所（如晨曦村）：主城允许随时切换职业/技能、在圣坛升级天赋。
+	Town bool `yaml:"town"`
+	// Subtitle 是场景副标题（进入转场与区域标题卡显示，如 "庇护所"、"荒野墓地"、"单人肉鸽试炼"）。
+	Subtitle string `yaml:"subtitle"`
+	// Desc、RecLevel、BossName、ShardReward 是副本的展示与结算元数据（用于传送门预览、远征公告板与通关奖励）。
+	Desc        string `yaml:"desc"`
+	RecLevel    int    `yaml:"rec_level"`
+	BossName    string `yaml:"boss_name"`
+	ShardReward int    `yaml:"shard_reward"`
 	// Rooms 是副本每个房间的玩法：刷什么怪、清完给什么
 	Rooms []*LevelRoom `yaml:"rooms"`
 	// Boons 是副本里房间奖励 boon 抽取的祝福（Buff），死了不掉，离开副本清掉
@@ -54,6 +63,48 @@ type Scene struct {
 	// Cfg 是这个场景用的配置：和全局配置共用技能、怪物模板、物品等，
 	// 地图、刷怪、回血区、出生点换成这个场景的。由 Load 建立，只读。
 	Cfg *Config `yaml:"-"`
+}
+
+// BossRoom 返回副本的首领房配置（标记了 boss: true 的房间），没有返回 nil。
+func (scene *Scene) BossRoom() *LevelRoom {
+	for _, room := range scene.Rooms {
+		if room.Boss {
+			return room
+		}
+	}
+	return nil
+}
+
+// CombatRoomCount 返回单次通关路径上需要清理的战斗房间数（含首领房，岔路两选一只计 1 间）。
+func (scene *Scene) CombatRoomCount() int {
+	counted := map[string]bool{}
+	count := 0
+	for _, room := range scene.Rooms {
+		if len(room.Waves) == 0 || counted[room.ID] {
+			continue
+		}
+		count++
+		counted[room.ID] = true
+		for _, excluded := range room.Excludes {
+			counted[excluded] = true
+		}
+	}
+	return count
+}
+
+// DungeonSkins 返回这个副本所有房间可解锁皮肤的去重列表（按房间配置顺序）。
+func (scene *Scene) DungeonSkins() []string {
+	var skins []string
+	seen := map[string]bool{}
+	for _, room := range scene.Rooms {
+		for _, skinID := range room.Skins {
+			if !seen[skinID] {
+				seen[skinID] = true
+				skins = append(skins, skinID)
+			}
+		}
+	}
+	return skins
 }
 
 // Scenes 对应 config/scenes.yaml。
@@ -76,6 +127,27 @@ func (scenes *Scenes) Scene(id string) *Scene {
 
 // DefaultScene 是新玩家进入的场景模板。
 func (scenes *Scenes) DefaultScene() *Scene { return scenes.Scene(scenes.Default) }
+
+// TownScene 返回标记了 town: true 的主城场景；没有时退回 DefaultScene。
+func (scenes *Scenes) TownScene() *Scene {
+	for _, scene := range scenes.List {
+		if scene.Town {
+			return scene
+		}
+	}
+	return scenes.DefaultScene()
+}
+
+// Dungeons 返回所有副本场景（按 scenes.yaml 的顺序）。
+func (scenes *Scenes) Dungeons() []*Scene {
+	var list []*Scene
+	for _, scene := range scenes.List {
+		if scene.Dungeon() {
+			list = append(list, scene)
+		}
+	}
+	return list
+}
 
 // loadScenes 读 scenes.yaml 和每个场景的地图。文件不存在时返回 false。
 func loadScenes(dir string, scenes *Scenes) (bool, error) {

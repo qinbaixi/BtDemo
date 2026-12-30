@@ -56,6 +56,7 @@ func (sys *System) Give(entity *core.Entity, item *config.Item) bool {
 // GiveStarter 给刚进游戏的玩家发新手装备：所有人都有的 player.starter，加上当前职业的 starter。
 // 都放在背包里，不装备。
 func (sys *System) GiveStarter(entity *core.Entity) {
+	entity.BindRoguelike(&sys.state.Cfg.Roguelike)
 	player := sys.state.Cfg.World.Player
 	for _, id := range player.Starter {
 		sys.Give(entity, sys.state.Cfg.Item(id))
@@ -121,9 +122,47 @@ func (sys *System) Unequip(entity *core.Entity, slot string) string {
 	return ""
 }
 
+// Salvage 分解背包里 UID 为 uid 的装备（不能直接分解已装备的物品），按稀有度换算成魂晶加入玩家元进度。
+// 成功时移除物品、累加 Meta.Shards、标记 MetaDirty 和 InventoryDirty，并返回 (shards, itemName, true)。
+func Salvage(s *core.State, e *core.Entity, uid int) (shards int, itemName string, ok bool) {
+	if s == nil || s.Cfg == nil || e == nil || !e.Alive() || uid <= 0 {
+		return 0, "", false
+	}
+	idx := -1
+	for i, owned := range e.Items {
+		if owned.UID == uid {
+			idx = i
+			break
+		}
+	}
+	if idx < 0 {
+		return 0, "", false
+	}
+	owned := e.Items[idx]
+	if owned.Slot != "" || owned.Cfg == nil {
+		return 0, "", false
+	}
+	shards = s.Cfg.Roguelike.SalvageValue(owned.Cfg.Rarity)
+	if shards <= 0 {
+		return 0, "", false
+	}
+	itemName = owned.Cfg.Name
+	e.Items = slices.Delete(e.Items, idx, idx+1)
+	e.BindRoguelike(&s.Cfg.Roguelike)
+	e.EnsureMeta().Shards += shards
+	e.MetaDirty = true
+	e.InventoryDirty = true
+	return shards, itemName, true
+}
+
+// Salvage 是包级函数 Salvage 的系统方法包装。
+func (sys *System) Salvage(entity *core.Entity, uid int) (shards int, itemName string, ok bool) {
+	return Salvage(sys.state, entity, uid)
+}
+
 // changed 在装备变化后重算属性（血量按比例保留），标记要发 Inventory；武器外观变了还要重发 Enter。
 func (sys *System) changed(entity *core.Entity, oldLook string) {
-	attr.Recalc(entity)
+	attr.RecalcWith(entity, &sys.state.Cfg.Roguelike)
 	entity.InventoryDirty = true
 	if entity.GearLook() != oldLook {
 		entity.LookDirty = true

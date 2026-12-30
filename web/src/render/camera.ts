@@ -10,6 +10,8 @@ import { SETTINGS } from '../game/settings';
 import { posOf, state, type Point } from '../game/state';
 
 const SNAP = 500;            // 目标点一下跳得比这远（复活、传送）就直接切过去
+const ARRIVAL_ZOOM_ADD = 0.07;
+const ARRIVAL_ZOOM_MS = 480;
 
 const cam = {
   x: 0, y: 0,                // 平滑后的镜头中心（世界坐标）
@@ -19,8 +21,22 @@ const cam = {
   kickVx: 0, kickVy: 0,
   zoom: 0,                   // 缩放冲击：当前多放大的比例
   zoomV: 0,
+  arrivalElapsed: -1,        // 抵达场景后的入场缩放缓动进度（ms），< 0 表示未激活
   seed: Math.random() * 100,
 };
+
+function prefersReducedMotion(): boolean {
+  return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+}
+
+// triggerArrivalZoom 在切图揭幕时调用：镜头从 1.07 平滑缓动回 1.0（持续 0.48s），遵循减少动态效果偏好。
+export function triggerArrivalZoom(): void {
+  if (prefersReducedMotion()) {
+    cam.arrivalElapsed = -1;
+    return;
+  }
+  cam.arrivalElapsed = 0;
+}
 
 // kick 让镜头沿 (dx, dy) 方向被推一下，strength 是像素。
 export function cameraKick(dx: number, dy: number, strength: number): void {
@@ -84,7 +100,16 @@ export function updateCamera(now: number, dt: number): void {
   state.cam = { x, y, w: vw, h: vh };
 
   state.camShake = shakeOffset(now, step);
-  state.camZoom = 1 + zoomStep(step);
+  state.camZoom = 1 + Math.min(0.1, zoomStep(step) + arrivalZoomStep(step));
+}
+
+function arrivalZoomStep(step: number): number {
+  if (cam.arrivalElapsed < 0) return 0;
+  const t = clamp(cam.arrivalElapsed / ARRIVAL_ZOOM_MS, 0, 1);
+  cam.arrivalElapsed += step;
+  if (cam.arrivalElapsed >= ARRIVAL_ZOOM_MS) cam.arrivalElapsed = -1;
+  const eased = 1 - Math.pow(1 - t, 3);
+  return ARRIVAL_ZOOM_ADD * (1 - eased);
 }
 
 // shakeOffset 推进方向冲击的弹簧，叠加大招的平滑震动，返回这一帧的画面偏移。

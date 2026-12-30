@@ -74,6 +74,7 @@ func (sys *System) recoil(attacker, blocker *core.Entity, event *core.Event) {
 	_, mass := sys.poise(attacker)
 	sys.push(attacker, blocker, knockDistance(block.ParryKnock, mass), event)
 	sys.stagger(attacker, block.ParryStun, event)
+	sys.onParry(blocker)
 }
 
 // breakGuard 是架势被打空：盾被打开放下，人被从 attacker 那边推开、硬直（撞墙再多硬直一下）。

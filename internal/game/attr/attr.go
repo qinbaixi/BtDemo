@@ -78,6 +78,72 @@ func ComputeWithGear(
 	return derived
 }
 
+// ComputeWithMods 和 ComputeWithGear 一样，另外加上圣坛天赋、局内祝福与流派羁绊的固定值与百分比修正 mods。
+// 支持诅咒祝福的负百分比，并做安全下限裁剪（MaxHP >= 20、Def >= 0、MDef >= 0、移动实体 Speed >= 40）。
+func ComputeWithMods(
+	base config.Attrs,
+	speed int,
+	buffs []*core.Buff,
+	gear config.StatBonus,
+	mods core.BoonMods,
+) core.Derived {
+	gear.Add(mods.Bonus)
+	base.Str += gear.Attrs.Str
+	base.Agi += gear.Attrs.Agi
+	base.Int += gear.Attrs.Int
+	base.Vit += gear.Attrs.Vit
+	derived := core.Derived{
+		MaxHP:   80 + base.Vit*12 + base.Str*2,
+		Atk:     8 + base.Str*2 + config.FloorDiv(base.Agi, 2),
+		MAtk:    8 + config.FloorDiv(base.Int*5, 2),
+		Def:     4 + base.Vit + config.FloorDiv(base.Str, 2),
+		MDef:    4 + base.Int + config.FloorDiv(base.Vit, 2),
+		Crit:    min(6000, 500+base.Agi*40),
+		CritDmg: 15000 + base.Agi*50,
+		Speed:   speed,
+	}
+	derived.MaxHP += gear.MaxHP
+	derived.Atk += gear.Atk
+	derived.MAtk += gear.MAtk
+	derived.Def += gear.Def
+	derived.MDef += gear.MDef
+	derived.Crit += gear.Crit
+	derived.CritDmg += gear.CritDmg
+	derived.Speed += gear.Speed
+	derived.CDR = max(0, min(config.MaxCDR, gear.CDR))
+	var atkPct, defPct, speedPct config.BasisPoints
+	for _, buff := range buffs {
+		if buff.Cfg == nil {
+			continue
+		}
+		atkPct += buff.Cfg.AtkPct
+		defPct += buff.Cfg.DefPct
+		speedPct += buff.Cfg.SpeedPct
+	}
+	if mods.MaxHPPct != 0 {
+		derived.MaxHP = scale(derived.MaxHP, mods.MaxHPPct)
+	}
+	derived.Atk = scale(derived.Atk, atkPct+mods.AtkPct)
+	derived.MAtk = scale(derived.MAtk, atkPct+mods.MAtkPct)
+	derived.Def = scale(derived.Def, defPct+mods.DefPct)
+	derived.MDef = scale(derived.MDef, defPct+mods.MDefPct)
+	derived.Speed = scale(derived.Speed, speedPct+mods.SpeedPct)
+
+	if derived.MaxHP < 20 {
+		derived.MaxHP = 20
+	}
+	if derived.Def < 0 {
+		derived.Def = 0
+	}
+	if derived.MDef < 0 {
+		derived.MDef = 0
+	}
+	if speed > 0 && derived.Speed < 40 {
+		derived.Speed = 40
+	}
+	return derived
+}
+
 // scale 返回 ⌊value × (10000 + percent) / 10000⌋，倍率最低为 0（减速减到头就是站住不动）。
 func scale(value int, percent config.BasisPoints) int {
 	return config.ScaleBasisPoints(value, max(0, config.OneHundredPercent+percent))
@@ -94,11 +160,20 @@ func GearBonus(entity *core.Entity) config.StatBonus {
 	return bonus
 }
 
-// Recalc 根据 entity.Base、entity.Speed、entity.Buffs 和装备重新计算 entity.Attr。MaxHP 变化时，HP 保持与
-// MaxHP 的比例不变（若旧的 MaxHP 为 0，则 HP 保持不变）。随后 HP 被限制在 [0, MaxHP] 之内。
+// Recalc 根据 entity.Base、entity.Speed、entity.Buffs、装备以及肉鸽天赋/祝福/羁绊重新计算 entity.Attr。
+// MaxHP 变化时，HP 保持与 MaxHP 的比例不变（若旧的 MaxHP 为 0，则 HP 保持不变）。随后 HP 被限制在 [0, MaxHP] 之内。
 func Recalc(entity *core.Entity) {
 	old := entity.Attr.MaxHP
-	entity.Attr = ComputeWithGear(entity.Base, entity.Speed, entity.Buffs, GearBonus(entity))
+	gear := GearBonus(entity)
+	if entity.HasRoguelikeMods() && entity.RoguelikeCfg != nil {
+		if mods := core.ComputeBoonMods(entity, entity.RoguelikeCfg); mods.HasStatMods() {
+			entity.Attr = ComputeWithMods(entity.Base, entity.Speed, entity.Buffs, gear, mods)
+		} else {
+			entity.Attr = ComputeWithGear(entity.Base, entity.Speed, entity.Buffs, gear)
+		}
+	} else {
+		entity.Attr = ComputeWithGear(entity.Base, entity.Speed, entity.Buffs, gear)
+	}
 	if entity.Attr.MaxHP != old {
 		entity.MarkDirty(core.DirtyMaxHP)
 	}
@@ -106,6 +181,12 @@ func Recalc(entity *core.Entity) {
 		entity.SetHP(config.FloorDiv(entity.HP*entity.Attr.MaxHP, old))
 	}
 	entity.SetHP(max(0, min(entity.HP, entity.Attr.MaxHP)))
+}
+
+// RecalcWith 将肉鸽配置 r 关联到 entity 上后立即重算派生属性（供购买天赋、选择/重置祝福后调用）。
+func RecalcWith(entity *core.Entity, r *config.Roguelike) {
+	entity.BindRoguelike(r)
+	Recalc(entity)
 }
 
 // Init 从零开始设置 entity 的属性，并将 HP 补满。
@@ -138,6 +219,9 @@ func (sys *System) GainExp(entity *core.Entity, amount int) {
 	for entity.Exp >= ExpToNext(entity.Level) {
 		entity.Exp -= ExpToNext(entity.Level)
 		LevelUp(entity)
+		if sys.state != nil && sys.state.Cfg != nil {
+			entity.BindRoguelike(&sys.state.Cfg.Roguelike)
+		}
 		Init(entity)
 		sys.state.Events.Emit(
 			entity,

@@ -1,0 +1,415 @@
+# 肉鸽副本祝福、流派羁绊、主城圣坛天赋、魂晶经济与难度档位
+# 数值单位（全部是整数，没有小数）：
+#   - 时间（时长、冷却缩减）：毫秒（1000 = 1 秒）
+#   - 比例 / 概率 / 倍率：万分比（10000 = 100%，1500 = +15%，-2000 = -20%）
+#   - 属性、生命、伤害、距离、半径：整数（像素）；速度是像素 / 秒
+#   - 祝福 stats / 天赋 stats 与 items.yaml 一致：str agi int vit max_hp atk matk def mdef crit crit_dmg speed cdr
+#   - 祝福 effects 与 items.yaml 一致：lifesteal thorns ignite block_heal multishot chill ambush regen
+
+# 经济与通用规则
+skip_boon_shards: 15         # 跳过祝福三选一时获得的魂晶
+base_rerolls: 1              # 每次进入副本的基础祝福重随次数
+room_clear_shards: 12        # 每个战斗房间清理奖励的基础魂晶
+no_death_bonus_shards: 25    # 零阵亡通关额外奖励的基础魂晶
+first_clear_bonus_shards: 50 # 首次通关某个副本额外奖励的魂晶
+
+# 背包装备分解为魂晶的价值（按稀有度）
+salvage_shards:
+  common: 10
+  rare: 25
+  epic: 60
+
+# 祝福稀有度基础权重（万分比总和 10000；难度档位的 rare_bonus 会向稀有/史诗倾斜）
+boon_rarity_weights:
+  common: 6000
+  rare: 3000
+  epic: 1000
+
+# 3 个副本难度档位（按顺序解锁：默认解锁 0 普通，通关当前最高档位解锁下一档）
+tiers:
+  - tier: 0
+    name: 普通
+    hp_mult: 10000
+    atk_mult: 10000
+    shard_mult: 10000
+    rare_bonus: 0
+  - tier: 1
+    name: 进阶
+    hp_mult: 13500
+    atk_mult: 12500
+    shard_mult: 15000
+    rare_bonus: 1000
+  - tier: 2
+    name: 梦魇
+    hp_mult: 18000
+    atk_mult: 15500
+    shard_mult: 22000
+    rare_bonus: 2000
+
+# 4 个流派羁绊（同标签祝福总层数达到 2 层 / 4 层自动激活；tier4 为 4 层完整总效果，不与 tier2 叠加）
+synergies:
+  - tag: flame
+    name: 炽焰
+    tier2_desc: 炽燃触发率 +15%，炽燃伤害系数 +30%
+    tier4_desc: 炽燃触发率 +30%，炽燃伤害系数 +60%，全伤害 +15%
+    tier2:
+      ignite_chance: 1500
+      ignite_ratio: 3000
+    tier4:
+      ignite_chance: 3000
+      ignite_ratio: 6000
+      dmg_pct: 1500
+
+  - tag: frost
+    name: 寒霜
+    tier2_desc: 对冰冻目标造成伤害 +20%
+    tier4_desc: 对冰冻目标伤害 +45%，冷却缩减 +10%，防御 +15%
+    tier2:
+      vs_chilled_pct: 2000
+    tier4:
+      vs_chilled_pct: 4500
+      cdr: 1000
+      def_pct: 1500
+
+  - tag: storm
+    name: 疾雷
+    tier2_desc: 击杀敌人时所有技能冷却缩减 1.5 秒
+    tier4_desc: 击杀冷却缩减 3 秒，闪电链跳跃目标 +1，移速 +15%
+    tier2:
+      kill_cdr_ms: 1500
+    tier4:
+      kill_cdr_ms: 3000
+      chain_targets: 1
+      speed_pct: 1500
+
+  - tag: bulwark
+    name: 铁壁
+    tier2_desc: 进入战斗房间时获得 25% 最大生命护盾
+    tier4_desc: 入房护盾 45%，攻击吸血 +8%，攻击力 +15%
+    tier2:
+      room_shield_pct: 2500
+    tier4:
+      room_shield_pct: 4500
+      lifesteal_pct: 800
+      atk_pct: 1500
+
+# 22 个肉鸽祝福（4 大流派，含 2 个诅咒契约）
+boons:
+  # —— 炽焰 (flame, 5) ——
+  - id: flame_blade
+    name: 炽焰附刃
+    desc: 武器缠绕烈火，普攻与技能附带法术焰伤并有概率引燃目标
+    tag: flame
+    rarity: common
+    max_stack: 3
+    stats_hint: 攻+3 · 法强+4 · 30%法强附魔 · 25%炽燃
+    stats: { atk: 3, matk: 4 }
+    bonus_magic: 3000
+    effects:
+      - { kind: ignite, chance: 2500, ratio: 5000 }
+
+  - id: ember_surge
+    name: 余烬奔涌
+    desc: 体内积蓄滚烫余烬，显著强化攻击力与暴击率
+    tag: flame
+    rarity: common
+    max_stack: 3
+    stats_hint: 攻击+12% · 暴击+6%
+    stats: { crit: 600 }
+    atk_pct: 1200
+
+  - id: flame_nova
+    name: 烈焰爆葬
+    desc: 击杀敌人时引爆烈焰新星，灼烧周围 130 范围内的敌人
+    tag: flame
+    rarity: rare
+    max_stack: 2
+    stats_hint: 击杀110%烈焰爆炸 · 法强+6
+    stats: { matk: 6 }
+    kill_nova_ratio: 11000
+    kill_nova_radius: 130
+
+  - id: blazing_dash
+    name: 踏火瞬步
+    desc: 施放位移技能后在落点引发炽焰冲击，并提升移动速度
+    tag: flame
+    rarity: rare
+    max_stack: 2
+    stats_hint: 位移100%烈焰爆发 · 移速+12
+    stats: { speed: 12 }
+    dash_nova_ratio: 10000
+    dash_nova_radius: 120
+    dash_nova_kind: flame
+
+  - id: inferno_heart
+    name: 炼狱之心
+    desc: 焚天烈焰涌流全身，全面提升伤害并高频触发强力炽燃
+    tag: flame
+    rarity: epic
+    max_stack: 1
+    stats_hint: 全伤+18% · 50%法强附魔 · 40%强力炽燃
+    dmg_pct: 1800
+    bonus_magic: 5000
+    effects:
+      - { kind: ignite, chance: 4000, ratio: 8000 }
+
+  # —— 寒霜 (frost, 5) ——
+  - id: frost_touch
+    name: 寒霜之触
+    desc: 攻击裹挟凛冬寒气，命中时有概率冻结并减速敌人
+    tag: frost
+    rarity: common
+    max_stack: 3
+    stats_hint: 35%寒霜减速30% · 攻+2 法强+3
+    stats: { atk: 2, matk: 3 }
+    effects:
+      - { kind: chill, chance: 3500, dur: 2500, speed: -3000 }
+
+  - id: shatter_edge
+    name: 碎冰利刃
+    desc: 精准洞穿冰霜脆点，对冰冻减速目标造成额外碎冰伤害
+    tag: frost
+    rarity: common
+    max_stack: 3
+    stats_hint: 对冰冻+25%伤害 · 暴伤+15%
+    stats: { crit_dmg: 1500 }
+    vs_chilled_pct: 2500
+
+  - id: glacial_ward
+    name: 冰川壁垒
+    desc: 踏入每个战斗房间时凝聚寒冰护盾，并永久强化双防
+    tag: frost
+    rarity: rare
+    max_stack: 2
+    stats_hint: 入房18%护盾 · 防御+15% · 双防+4
+    stats: { def: 4, mdef: 4 }
+    room_shield_pct: 1800
+    def_pct: 1500
+
+  - id: frost_dash
+    name: 霜影步
+    desc: 施放位移技能后在落点绽放寒霜新星，伤害并冻结周围敌人
+    tag: frost
+    rarity: rare
+    max_stack: 2
+    stats_hint: 位移90%寒霜新星 · 冷却-6%
+    stats: { cdr: 600 }
+    dash_nova_ratio: 9000
+    dash_nova_radius: 130
+    dash_nova_kind: frost
+
+  - id: absolute_zero
+    name: 绝对零度
+    desc: 极寒风暴降临，高频深度冻结敌人并极大放大碎冰爆发
+    tag: frost
+    rarity: epic
+    max_stack: 1
+    stats_hint: 55%深寒冻结 · 对冰冻+40% · 法强+10 暴击+8%
+    stats: { matk: 10, crit: 800 }
+    vs_chilled_pct: 4000
+    effects:
+      - { kind: chill, chance: 5500, dur: 3000, speed: -4000 }
+
+  # —— 疾雷 (storm, 5) ——
+  - id: chain_lightning
+    name: 连锁闪电
+    desc: 攻击命中时有概率唤出电弧，在附近多个敌人之间弹射
+    tag: storm
+    rarity: rare
+    max_stack: 2
+    stats_hint: 30%触发2跳65%闪电链
+    chain_chance: 3000
+    chain_ratio: 6500
+    chain_targets: 2
+    chain_range: 220
+
+  - id: quick_step
+    name: 疾风迅步
+    desc: 轻灵如电，同时提升移动速度与技能冷却缩减
+    tag: storm
+    rarity: common
+    max_stack: 3
+    stats_hint: 移速+10% · 移速+12 · 冷却-7%
+    stats: { speed: 12, cdr: 700 }
+    speed_pct: 1000
+
+  - id: kill_surge
+    name: 雷霆追击
+    desc: 每次击杀敌人激荡雷能，立刻缩短所有技能的剩余冷却
+    tag: storm
+    rarity: common
+    max_stack: 3
+    stats_hint: 击杀冷却-1.2秒 · 暴击+5%
+    stats: { agi: 2, crit: 500 }
+    kill_cdr_ms: 1200
+
+  - id: storm_conduit
+    name: 引雷导体
+    desc: 凝聚风暴电势，强化冷却与暴击，普攻有概率追加一击
+    tag: storm
+    rarity: rare
+    max_stack: 2
+    stats_hint: 冷却-10% · 暴击+6% · 20%追加连击
+    stats: { atk: 4, matk: 4, cdr: 1000, crit: 600 }
+    effects:
+      - { kind: multishot, chance: 2000 }
+
+  - id: tempest_fury
+    name: 风暴之怒
+    desc: 雷霆倾泻战场，高概率触发三跳强力闪电链且击杀大幅刷新冷却
+    tag: storm
+    rarity: epic
+    max_stack: 1
+    stats_hint: 45%触发3跳85%闪电链 · 击杀-1.5秒CD · 冷却-10%
+    stats: { speed: 18, cdr: 1000 }
+    chain_chance: 4500
+    chain_ratio: 8500
+    chain_targets: 3
+    chain_range: 240
+    kill_cdr_ms: 1500
+
+  # —— 铁壁 (bulwark, 7，含 2 个诅咒契约) ——
+  - id: vampiric_fang
+    name: 嗜血獠牙
+    desc: 攻击汲取鲜血续航，击杀敌人时额外恢复一定比例生命
+    tag: bulwark
+    rarity: common
+    max_stack: 3
+    stats_hint: 吸血+6% · 击杀回血6%
+    kill_heal_pct: 600
+    effects:
+      - { kind: lifesteal, pct: 600 }
+
+  - id: executioner
+    name: 处决之刃
+    desc: 对生命值低于 35% 的垂死敌人发动致命斩杀
+    tag: bulwark
+    rarity: common
+    max_stack: 3
+    stats_hint: 残血斩杀+28% · 攻+4 暴伤+15%
+    stats: { atk: 4, crit_dmg: 1500 }
+    execute_pct: 2800
+
+  - id: iron_bastion
+    name: 钢铁堡垒
+    desc: 身躯如铁壁般坚不可摧，提升生命与防御并反弹近战伤害
+    tag: bulwark
+    rarity: common
+    max_stack: 3
+    stats_hint: 生命+15% · 防御+15% · 20%近战反伤
+    stats: { max_hp: 30, def: 4 }
+    max_hp_pct: 1500
+    def_pct: 1500
+    effects:
+      - { kind: thorns, pct: 2000 }
+
+  - id: parry_wave
+    name: 弹反震荡
+    desc: 完美格挡时向四周爆发震荡波并刷新技能冷却，普通格挡亦可回血
+    tag: bulwark
+    rarity: rare
+    max_stack: 2
+    class: knight
+    stats_hint: 弹反130%震荡波 · 弹反-2秒CD · 格挡回血4%
+    stats: { def: 5, max_hp: 25 }
+    parry_nova_ratio: 13000
+    parry_nova_radius: 140
+    parry_cdr_ms: 2000
+    effects:
+      - { kind: block_heal, pct: 400 }
+
+  - id: blood_frenzy
+    name: 血怒狂潮
+    desc: 伤势越重斗志越狂，按已损失生命比例获得高额增伤并击杀回血
+    tag: bulwark
+    rarity: rare
+    max_stack: 2
+    stats_hint: 低血最高+45%伤害 · 击杀回血5% · 攻+5
+    stats: { atk: 5 }
+    berserk_pct: 4500
+    kill_heal_pct: 500
+
+  - id: blood_pact
+    name: 鲜血契约
+    desc: 【诅咒】献祭 20% 最大生命，换取狂暴的双攻增幅与强力吸血
+    tag: bulwark
+    rarity: epic
+    max_stack: 1
+    cursed: true
+    stats_hint: 攻/法强+40% · 吸血10% · 代价：生命-20%
+    atk_pct: 4000
+    matk_pct: 4000
+    max_hp_pct: -2000
+    effects:
+      - { kind: lifesteal, pct: 1000 }
+
+  - id: glass_cannon
+    name: 琉璃狂炮
+    desc: 【诅咒】舍弃防御与生命，将全部力量倾注于毁灭性的暴击输出
+    tag: bulwark
+    rarity: epic
+    max_stack: 1
+    cursed: true
+    stats_hint: 全伤+35% · 暴击+15% 暴伤+40% · 代价：防御-30% 生命-15%
+    stats: { crit: 1500, crit_dmg: 4000 }
+    dmg_pct: 3500
+    def_pct: -3000
+    max_hp_pct: -1500
+
+# 7 个主城圣坛永久天赋（在晨曦村消耗魂晶升级，跨局生效）
+talents:
+  - id: vitality
+    name: 生命祭坛
+    desc: 永久提升角色最大生命值，增强副本续航与容错
+    max_rank: 5
+    costs: [30, 50, 80, 120, 170]
+    value_hint: +25 最大生命 / 级
+    stats: { max_hp: 25 }
+
+  - id: might
+    name: 战魂祭坛
+    desc: 永久提升物理攻击力与法术强度
+    max_rank: 5
+    costs: [35, 60, 95, 140, 200]
+    value_hint: +3 攻击 · +3 法强 / 级
+    stats: { atk: 3, matk: 3 }
+
+  - id: fortitude
+    name: 铁壁祭坛
+    desc: 永久提升物理防御与法术防御
+    max_rank: 5
+    costs: [30, 50, 80, 120, 170]
+    value_hint: +3 物防 · +3 法防 / 级
+    stats: { def: 3, mdef: 3 }
+
+  - id: swiftness
+    name: 迅捷祭坛
+    desc: 永久提升移动速度与技能冷却缩减
+    max_rank: 4
+    costs: [40, 75, 120, 180]
+    value_hint: +6 移速 · 冷却-3% / 级
+    stats: { speed: 6, cdr: 300 }
+
+  - id: fortune
+    name: 命运骰子
+    desc: 每次进入副本获得额外的祝福重随次数
+    max_rank: 2
+    costs: [60, 130]
+    value_hint: +1 重随次数 / 级
+    rerolls: 1
+
+  - id: greed
+    name: 魂晶聚灵
+    desc: 提升副本清理与通关结算时获得的魂晶数量
+    max_rank: 4
+    costs: [45, 85, 140, 210]
+    value_hint: +15% 魂晶获取 / 级
+    shard_pct: 1500
+
+  - id: opening_boon
+    name: 先祖赐福
+    desc: 踏入副本入口时立即获得一次初始祝福三选一
+    max_rank: 1
+    costs: [100]
+    value_hint: 开局赠送 1 次祝福 3 选 1
+    opening_boon: true

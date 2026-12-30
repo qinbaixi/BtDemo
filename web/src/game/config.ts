@@ -1,6 +1,6 @@
 // 客户端表现用的常量：插值、动画时长、配色、字体、属性表。
 
-import type { EntityKind } from '../net/types';
+import type { BoonDef, DungeonDef, EntityKind, SynergyDef, TalentDef } from '../net/types';
 
 export const LERP_MS = 100;          // 两次 10Hz 同步之间的位置插值时长
 export const SNAP_DIST = 400;        // 跳得比这更远就直接瞬移，不做插值
@@ -108,3 +108,88 @@ export const LOOK_FROST = 8;   // 冰冻：身体发蓝、动作变慢
 
 // 装备稀有度的颜色：名字、图标边框、掉落光
 export const RARITY_COLOR: Record<string, string> = { common: '#d8d0c0', rare: '#5fa8ff', epic: '#c77dff' };
+export const RARITY_NAME: Record<string, string> = { common: '普通', rare: '稀有', epic: '史诗' };
+
+// 肉鸽祝福流派标签的中文名与主题色
+export interface BoonTagStyle {
+  name: string;
+  glyph: string;
+  color: string;
+  bg: string;
+}
+
+export const BOON_TAG_INFO: Record<string, BoonTagStyle> = {
+  flame:   { name: '炽焰', glyph: '焰', color: '#ff7a3a', bg: 'rgba(255, 122, 58, 0.16)' },
+  frost:   { name: '寒霜', glyph: '霜', color: '#78d5ff', bg: 'rgba(120, 213, 255, 0.16)' },
+  storm:   { name: '疾雷', glyph: '雷', color: '#ffe169', bg: 'rgba(255, 225, 105, 0.16)' },
+  bulwark: { name: '铁壁', glyph: '壁', color: '#e2726e', bg: 'rgba(226, 114, 110, 0.16)' },
+};
+
+// 难度档位展示信息（与 config/roguelike.yaml tiers 对应）
+export interface TierMeta {
+  tier: number;
+  name: string;
+  desc: string;
+  color: string;
+}
+
+export const TIER_INFO: TierMeta[] = [
+  { tier: 0, name: '普通', desc: '标准试炼 · 100% 魂晶', color: '#d8d0c0' },
+  { tier: 1, name: '进阶', desc: '怪物强化 · 150% 魂晶 · 稀有祝福+', color: '#5fa8ff' },
+  { tier: 2, name: '梦魇', desc: '极限挑战 · 220% 魂晶 · 史诗祝福++', color: '#c77dff' },
+];
+
+// 背包装备分解魂晶价值（与 config/roguelike.yaml salvage_shards 对应，用于界面提示）
+export const SALVAGE_SHARDS: Record<string, number> = { common: 10, rare: 25, epic: 60 };
+
+// 静态肉鸽图鉴（从服务端 Welcome 填充，就地更新以保持引用稳定）
+export const boons: BoonDef[] = [];
+export const boonMap = new Map<string, BoonDef>();
+export const talents: TalentDef[] = [];
+export const talentMap = new Map<string, TalentDef>();
+export const dungeons: DungeonDef[] = [];
+export const dungeonMap = new Map<string, DungeonDef>();
+export const synergies: SynergyDef[] = [];
+export const synergyMap = new Map<string, SynergyDef>();
+
+export interface RoguelikeCatalogInput {
+  boons?: BoonDef[];
+  talents?: TalentDef[];
+  dungeons?: DungeonDef[];
+  synergies?: SynergyDef[];
+}
+
+export function setRoguelikeCatalogs(data: RoguelikeCatalogInput): void {
+  if (data.boons && data.boons.length > 0) {
+    boons.length = 0;
+    boonMap.clear();
+    for (const b of data.boons) {
+      boons.push(b);
+      boonMap.set(b.id, b);
+    }
+  }
+  if (data.talents && data.talents.length > 0) {
+    talents.length = 0;
+    talentMap.clear();
+    for (const t of data.talents) {
+      talents.push(t);
+      talentMap.set(t.id, t);
+    }
+  }
+  if (data.dungeons && data.dungeons.length > 0) {
+    dungeons.length = 0;
+    dungeonMap.clear();
+    for (const d of data.dungeons) {
+      dungeons.push(d);
+      dungeonMap.set(d.id, d);
+    }
+  }
+  if (data.synergies && data.synergies.length > 0) {
+    synergies.length = 0;
+    synergyMap.clear();
+    for (const s of data.synergies) {
+      synergies.push(s);
+      synergyMap.set(s.tag, s);
+    }
+  }
+}

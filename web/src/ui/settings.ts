@@ -2,8 +2,12 @@
 // 每个控件一改就立刻生效：总音量、静音走 audio/engine.ts，其余走 game/settings.ts（会存下来）。
 // 静音还能按 M 键切换，所以面板每次打开、M 键切换之后都要重新读一遍。
 
+import '../styles/roguelike.css';
 import { getVolume, isMuted, setVolume, toggleMute } from '../audio/engine';
 import { onSettings, resetSettings, SETTINGS, updateSettings, type Settings } from '../game/settings';
+import { onSceneLoaded, state } from '../game/state';
+import { sendReturnTown } from '../game/sync';
+import { openRetreatConfirm } from './settlement';
 
 // 滑条的读写方式：总音量存在 engine 里，其余存在 settings 里
 interface SliderSpec {
@@ -37,17 +41,26 @@ const FLAGS: FlagSpec[] = [
 ];
 
 let root: HTMLElement;
+let returnWrap: HTMLElement;
+let returnHint: HTMLElement;
 let open = false;   // 面板开着没有（state 里没有这个标记，这里自己记）
 
 // initSettingsPanel 建好面板（隐藏着），接上设置按钮和各个控件。
 export function initSettingsPanel(): void {
   root = document.getElementById('settings')!;
   root.innerHTML = buildPanelHtml();
+  returnWrap = root.querySelector('.settings-return-wrap')!;
+  returnHint = root.querySelector('.settings-return-hint')!;
   bindSliders();
   bindFlags();
   bindMute();
   root.querySelector('.settings-close')!.addEventListener('click', () => closeSettings());
   root.querySelector('.settings-reset')!.addEventListener('click', () => resetAllSettings());
+  root.querySelector('.settings-return-btn')!.addEventListener('click', () => {
+    closeSettings();
+    if (state.scene?.dungeon) openRetreatConfirm();
+    else sendReturnTown(false);
+  });
   // 焦点在滑条上时，全局键盘处理会跳过，所以面板自己接 Esc；停止冒泡，免得全局再开一次
   root.addEventListener('keydown', (event) => {
     if (event.code !== 'Escape') return;
@@ -61,6 +74,8 @@ export function initSettingsPanel(): void {
   btn?.addEventListener('click', () => toggleSettings());
   // 任何设置变化（包括恢复默认）都刷新面板；面板关着时什么也不做
   onSettings(() => refreshSettingsPanel());
+  onSceneLoaded(() => refreshReturnAction());
+  refreshReturnAction();
 }
 
 // toggleSettings 开关设置面板（设置按钮、Esc 键）。
@@ -75,6 +90,7 @@ export function refreshSettingsPanel(): void {
   refreshSliders();
   refreshFlags();
   refreshMute();
+  refreshReturnAction();
 }
 
 function openSettings(): void {
@@ -100,6 +116,16 @@ function resetAllSettings(): void {
   refreshSettingsPanel();
 }
 
+function refreshReturnAction(): void {
+  if (!returnWrap) return;
+  const visible = !!state.scene && !state.scene.town;
+  returnWrap.classList.toggle('hidden', !visible);
+  if (!visible) return;
+  returnHint.textContent = state.scene?.dungeon
+    ? '副本中将弹出撤退确认 · 快捷键 H'
+    : '立即返回晨曦村庇护所 · 快捷键 H';
+}
+
 function buildPanelHtml(): string {
   const [volumeSpec, ...otherSliders] = SLIDERS;
   return `
@@ -110,6 +136,10 @@ function buildPanelHtml(): string {
         <label class="settings-row settings-toggle"><span class="settings-name">静音</span><input type="checkbox" data-mute></label>
         ${otherSliders.map(sliderRowHtml).join('')}
         ${FLAGS.map(flagRowHtml).join('')}
+      </div>
+      <div class="settings-return-wrap hidden">
+        <button type="button" class="settings-return-btn">返回晨曦村</button>
+        <div class="settings-return-hint"></div>
       </div>
       <div class="settings-note">系统开了“减少动态效果”时，默认减弱震屏、关闭闪白和慢放。</div>
       <div class="settings-foot"><button type="button" class="settings-reset">恢复默认</button></div>

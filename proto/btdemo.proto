@@ -33,7 +33,53 @@ message ClientMsg {
     Hello hello = 11;
     Lines lines = 12;
     SwitchLine switch_line = 13;
+    InteractPortal interact_portal = 14;
+    EnterDungeon enter_dungeon = 15;
+    ReturnTown return_town = 16;
+    PickBoon pick_boon = 17;
+    RerollBoon reroll_boon = 18;
+    BuyTalent buy_talent = 19;
+    SalvageItem salvage_item = 20;
   }
+}
+
+// InteractPortal confirms travelling through a nearby portal (required for dungeon portals,
+// optional instant shortcut for field/exit portals).
+message InteractPortal {
+  optional string to = 1;     // target SceneInfo.id
+}
+
+// EnterDungeon launches a fresh solo dungeon instance (from a confirmed portal,
+// village expedition board, or retry).
+message EnterDungeon {
+  optional string scene = 1;  // dungeon SceneInfo.id
+  optional int32 tier = 2;    // difficulty tier (0 = normal, 1 = advanced, 2 = nightmare)
+}
+
+// ReturnTown retreats from a dungeon (or recalls from open world) back to town;
+// retry = true starts a fresh run of the current dungeon instead.
+message ReturnTown {
+  optional bool retry = 1;
+}
+
+// PickBoon selects one boon from the active RunState.offer, or skips it for bonus shards.
+message PickBoon {
+  optional string boon_id = 1;
+  optional bool skip = 2;
+}
+
+// RerollBoon spends one run reroll charge to draw fresh choices for the active offer.
+message RerollBoon {
+}
+
+// BuyTalent buys the next rank of a permanent town sanctuary talent.
+message BuyTalent {
+  optional string talent_id = 1;
+}
+
+// SalvageItem dismantles a bag item into soul shards.
+message SalvageItem {
+  optional int32 uid = 1;
 }
 
 // Lines asks for the lines (running copies) of the player's current scene;
@@ -152,6 +198,9 @@ message ServerMsg {
     LineList lines = 14;     // answer to ClientMsg.lines
     Travel travel = 15;      // the player is leaving for another scene or line; Welcome follows
     LevelState level = 16;   // dungeon progress changed (whole state); also sent after Welcome in a dungeon
+    RunState run = 17;       // active roguelike run state (boons, pending offer, synergies, rerolls)
+    RunSummary summary = 18; // dungeon run settlement (victory or retreat)
+    MetaState meta = 19;     // persistent session meta state (shards, sanctuary talents, dungeon records)
   }
 }
 
@@ -172,7 +221,11 @@ message LineInfo {
 // Travel says the player left the scene: show a loading screen until the
 // next Welcome (resumed, with the new SceneInfo).
 message Travel {
-  required string scene = 1;    // name of the scene being entered (SceneInfo.name)
+  required string scene = 1;       // name of the scene being entered (SceneInfo.name)
+  optional string scene_id = 2;    // SceneInfo.id of the destination scene
+  optional string subtitle = 3;    // destination subtitle (e.g. "庇护所", "单人肉鸽试炼")
+  optional string reason = 4;      // enter_dungeon | return_town | retry | portal | switch_line
+  optional bool dungeon = 5;       // true when entering a dungeon scene
 }
 
 // PetStatus is sent to the owner when the pet is summoned, dismissed, dies or respawns.
@@ -287,6 +340,52 @@ message Welcome {
   // player's own choices (no join picker).
   optional bool resumed = 15;
   optional SceneInfo scene = 16;      // the scene and line the player is in
+  repeated BoonDef boons = 17;        // roguelike boon catalog (config/roguelike.yaml)
+  repeated TalentDef talents = 18;    // permanent town sanctuary talents (config/roguelike.yaml)
+  repeated DungeonDef dungeons = 19;  // dungeon metadata for expedition board and portal previews
+  repeated SynergyDef synergies = 20; // tag synergy descriptions (config/roguelike.yaml)
+}
+
+// BoonDef is one roguelike boon definition from config/roguelike.yaml (sent once in Welcome).
+message BoonDef {
+  optional string id = 1;
+  optional string name = 2;
+  optional string desc = 3;
+  optional string tag = 4;            // flame | frost | storm | bulwark
+  optional string rarity = 5;         // common | rare | epic
+  optional int32 max_stack = 6;
+  optional bool cursed = 7;
+  optional string stats_hint = 8;     // concise numeric summary for boon cards
+}
+
+// TalentDef is one permanent sanctuary talent from config/roguelike.yaml (sent once in Welcome).
+message TalentDef {
+  optional string id = 1;
+  optional string name = 2;
+  optional string desc = 3;
+  optional int32 max_rank = 4;
+  repeated int32 costs = 5;           // shard cost for each rank 1..max_rank
+  optional string value_hint = 6;     // concise per-rank bonus summary
+}
+
+// DungeonDef is static metadata for one dungeon scene (sent once in Welcome).
+message DungeonDef {
+  optional string id = 1;
+  optional string name = 2;
+  optional string desc = 3;
+  optional int32 rec_level = 4;       // recommended character level
+  optional int32 rooms = 5;           // main combat room count along one run path
+  optional string boss_name = 6;
+  optional int32 shard_reward = 7;    // base completion shard reward (tier 0)
+  repeated string skins = 8;          // SkinInfo.id unlockable in this dungeon
+}
+
+// SynergyDef describes the 2-stack and 4-stack tag synergy bonuses (sent once in Welcome).
+message SynergyDef {
+  optional string tag = 1;            // flame | frost | storm | bulwark
+  optional string name = 2;
+  optional string tier2_desc = 3;
+  optional string tier4_desc = 4;
 }
 
 // SceneInfo is the scene the player is in. map_w / map_h in Welcome are its size.
@@ -301,6 +400,9 @@ message SceneInfo {
   optional bool dungeon = 6;
   repeated RoomInfo rooms = 7;
   repeated GateInfo gates = 8;
+  optional bool town = 9;             // true for town hub scenes (loadout & sanctuary unlocked)
+  optional int32 tier = 10;           // active difficulty tier (0..2) in a dungeon
+  optional string subtitle = 11;      // area subtitle (e.g. "庇护所", "单人肉鸽试炼")
 }
 
 // RoomInfo is a room of a dungeon: walking in starts its waves.
@@ -315,6 +417,8 @@ message RoomInfo {
   optional string reward = 8;         // given on clear: heal | gear | boon (drawn above the gates leading in)
   optional bool dark = 9;             // a dark room: only the player's own small circle and lit braziers are lit
   optional string key = 10;           // the key given on clear (LevelState.keys once taken)
+  optional bool boss = 11;            // true for the final boss room
+  optional bool boon_offer = 12;      // true if clearing opens a 3-choose-1 boon offer
 }
 
 // GateInfo is a gate between rooms: a rectangle that blocks the way while closed.
@@ -327,6 +431,7 @@ message GateInfo {
   optional string to = 6;             // RoomInfo.id it leads into (show that room's reward on it)
   optional string key = 7;            // the key it needs (a lock is drawn until LevelState.keys has it)
   optional bool bare = 8;             // no fence: the thing standing in it is all there is to see (a pillar in the boss pit)
+  optional string reward_hint = 9;    // concise label for the room behind the gate (e.g. "祝福 3选1", "首领")
 }
 
 enum RoomPhase {
@@ -341,6 +446,13 @@ message LevelState {
   repeated RoomState rooms = 1;
   repeated string open = 2;           // GateInfo.id of every open gate
   repeated string keys = 3;           // keys taken so far in this dungeon
+  optional string run_phase = 4;      // "" | "active" | "victory" | "retreated"
+  optional int32 kills = 5;           // monsters slain in this run
+  optional int32 deaths = 6;          // player deaths in this run
+  optional int32 rooms_cleared = 7;   // combat rooms cleared in this run
+  optional int32 rooms_total = 8;     // total combat rooms along the dungeon path
+  optional int64 started_at = 9;      // server clock (ms) when the run began
+  optional int32 tier = 10;           // active difficulty tier (0..2)
 }
 
 message RoomState {
@@ -349,13 +461,17 @@ message RoomState {
   optional int32 wave = 3;            // the wave being fought, from 1
 }
 
-// PortalInfo is a gate to another scene: stand in it for a moment to travel.
+// PortalInfo is a gate to another scene: stand in it for a moment (or interact to confirm) to travel.
 message PortalInfo {
   required int32 x = 1;
   required int32 y = 2;
   required int32 r = 3;
   required string to = 4;             // SceneInfo.id of the scene it leads to
   required string to_name = 5;        // and its name
+  optional string id = 6;             // portal object name in the map (e.g. to_wolf_trail)
+  optional string kind = 7;           // field | dungeon | exit
+  optional bool confirm = 8;          // true = requires explicit InteractPortal / EnterDungeon (no auto-dwell)
+  optional int32 dwell = 9;           // auto-teleport dwell duration in ms (0 when confirm = true)
 }
 
 enum ObstacleShape {
@@ -536,6 +652,7 @@ message SelfInfo {
   optional bool buffs_set = 12;
   repeated string skins = 13;       // locked skins this character has earned (SkinInfo.unlock)
   optional bool skins_set = 14;
+  optional bool can_pick = 15;      // true when the player is allowed to switch class/skills (town, join, death)
 }
 
 // ZoneList is the whole new list of heal zones (sent when it changes).
@@ -639,4 +756,74 @@ message AiTrace {
 
 message Toast {
   required string text = 1;
+}
+
+// ---------- roguelike run & meta state ----------
+
+message ActiveBoon {
+  optional string id = 1;            // BoonDef.id
+  optional int32 stacks = 2;
+}
+
+message BoonOffer {
+  optional string room_id = 1;       // room that granted the offer (e.g. "r1", "r0")
+  repeated string choices = 2;       // up to 3 BoonDef.id choices
+  optional bool guaranteed_rare = 3; // true when at least one choice is rare or epic
+  optional int32 skip_shards = 4;    // shards awarded if the player skips this offer
+}
+
+message ActiveSynergy {
+  optional string tag = 1;           // flame | frost | storm | bulwark
+  optional int32 stacks = 2;         // total boon stacks with this tag
+  optional int32 tier = 3;           // active tier: 0, 2, or 4
+}
+
+// RunState is the player's current in-dungeon roguelike build and pending boon offer.
+message RunState {
+  repeated ActiveBoon boons = 1;
+  optional BoonOffer offer = 2;
+  optional int32 rerolls = 3;
+  repeated ActiveSynergy synergies = 4;
+  optional int32 run_shards = 5;     // shards accumulated during this run so far
+}
+
+// RunSummary is sent on boss clear (victory) or after retreating to town.
+message RunSummary {
+  optional string scene_id = 1;
+  optional string scene_name = 2;
+  optional int32 tier = 3;
+  optional bool victory = 4;
+  optional int32 duration_ms = 5;    // run duration in ms
+  optional int32 kills = 6;
+  optional int32 deaths = 7;
+  optional int32 rooms_cleared = 8;
+  optional int32 rooms_total = 9;
+  optional int32 shards_earned = 10;
+  optional bool first_clear = 11;
+  optional bool new_record = 12;
+  repeated ActiveBoon boons = 13;
+  optional bool can_continue = 14;   // true on victory so player can still walk out through r7
+  optional int32 total_shards = 15;  // player's total shards after awarding shards_earned
+}
+
+message TalentRank {
+  optional string id = 1;            // TalentDef.id
+  optional int32 rank = 2;
+}
+
+message DungeonRecord {
+  optional string scene_id = 1;
+  optional int32 clears = 2;
+  optional int32 attempts = 3;
+  optional int32 best_time_ms = 4;   // fastest clear duration in ms (0 = never cleared)
+  optional int32 best_kills = 5;
+  optional int32 best_tier = 6;
+  optional int32 unlocked_tier = 7;  // highest unlocked difficulty tier (0..2)
+}
+
+// MetaState is the player's persistent session meta progression (soul shards, talents, records).
+message MetaState {
+  optional int32 shards = 1;
+  repeated TalentRank talents = 2;
+  repeated DungeonRecord records = 3;
 }

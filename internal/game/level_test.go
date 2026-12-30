@@ -111,9 +111,21 @@ func TestRoomLocksSpawnsWavesAndClears(t *testing.T) {
 		}
 		pump(manager, 40) // 隔一会儿刷下一波
 	}
-	bothOpen := gateOpen(t, scene, "g_r1_in") && gateOpen(t, scene, "g_r1_out")
-	if room.Phase != core.RoomClear || !bothOpen {
+	if room.Phase != core.RoomClear || !gateOpen(t, scene, "g_r1_in") {
 		t.Fatalf("r1 = %+v after two waves", room)
+	}
+	if player.PendingOffer == nil || player.PendingOffer.RoomID != "r1" || len(player.PendingOffer.Choices) != 3 {
+		t.Fatalf("r1 clear should open a 3-choice boon offer, got %+v", player.PendingOffer)
+	}
+	if gateOpen(t, scene, "g_r1_out") {
+		t.Fatal("g_r1_out should stay closed until the boon offer is resolved")
+	}
+	client.Inbox.Push(&pb.ClientMsg{
+		Msg: &pb.ClientMsg_PickBoon{PickBoon: &pb.PickBoon{BoonId: &player.PendingOffer.Choices[0]}},
+	})
+	pump(manager, 2)
+	if !gateOpen(t, scene, "g_r1_out") {
+		t.Fatal("picking a boon should unlock g_r1_out")
 	}
 	var level *pb.LevelState
 	for _, msg := range sentMessages(t, client) {
@@ -132,7 +144,7 @@ func TestRoomLocksSpawnsWavesAndClears(t *testing.T) {
 	})
 }
 
-// 岔路：走进一边，另一边的门永远关上；清完拿到房间的奖励（祝福死了也不掉）。
+// 岔路：走进一边，另一边的门永远关上；清完弹出保底稀有的祝福三选一，选完开门且祝福死了也不掉。
 func TestForkExcludesTheOtherSideAndRewards(t *testing.T) {
 	manager := shippedManager(t)
 	client, scene := enterDungeon(t, manager)
@@ -150,21 +162,29 @@ func TestForkExcludesTheOtherSideAndRewards(t *testing.T) {
 		}
 		pump(manager, 40)
 	}
-	if roomStatus(t, scene, "r3a").Phase != core.RoomClear || !gateOpen(t, scene, "g_r3a_out") {
-		t.Fatal("r3a should be cleared and open the way on")
+	if roomStatus(t, scene, "r3a").Phase != core.RoomClear {
+		t.Fatal("r3a should be cleared")
 	}
-	boons := 0
-	for _, buff := range player.Buffs {
-		if buff.Cfg.Keep {
-			boons++
-		}
+	if player.PendingOffer == nil || !player.PendingOffer.GuaranteedRare || len(player.PendingOffer.Choices) == 0 {
+		t.Fatalf("r3a should open a guaranteed-rare boon offer, got %+v", player.PendingOffer)
 	}
-	if boons != 1 {
-		t.Fatalf("player should have one boon, buffs %v", player.Buffs)
+	if gateOpen(t, scene, "g_r3a_out") {
+		t.Fatal("g_r3a_out should wait until the boon offer is picked")
+	}
+	chosen := player.PendingOffer.Choices[0]
+	client.Inbox.Push(&pb.ClientMsg{
+		Msg: &pb.ClientMsg_PickBoon{PickBoon: &pb.PickBoon{BoonId: &chosen}},
+	})
+	pump(manager, 2)
+	if !gateOpen(t, scene, "g_r3a_out") {
+		t.Fatal("picking a boon should open g_r3a_out")
+	}
+	if player.BoonStacks(chosen) != 1 {
+		t.Fatalf("player should have 1 stack of %q, boons %v", chosen, player.RunBoons)
 	}
 	scene.Combat.Kill(player, nil)
-	if len(player.Buffs) != 1 {
-		t.Fatal("a boon should survive death")
+	if player.BoonStacks(chosen) != 1 {
+		t.Fatal("a roguelike boon should survive death inside the dungeon")
 	}
 }
 
@@ -197,7 +217,7 @@ func TestWipeResetsRoomAndRespawnsAtCheckpoint(t *testing.T) {
 	}
 }
 
-// 安全屋走进去就算清完；猎人小屋清完打开回林口的捷径；离开副本时存档点和祝福都清掉。
+// 安全屋走进去就算清完；猎人小屋清完并选完祝福打开回林口的捷径；离开副本时存档点、Buff 与局内祝福都清掉。
 func TestSafeRoomOpensShortcutAndLeavingClears(t *testing.T) {
 	manager := shippedManager(t)
 	client, scene := enterDungeon(t, manager)
@@ -213,14 +233,22 @@ func TestSafeRoomOpensShortcutAndLeavingClears(t *testing.T) {
 		scene.Combat.Kill(monster, player)
 	}
 	pump(manager, 40)
-	if roomStatus(t, scene, "r4").Phase != core.RoomClear || !gateOpen(t, scene, "g_shortcut") {
-		t.Fatal("clearing the hut should open the shortcut")
+	if roomStatus(t, scene, "r4").Phase != core.RoomClear || player.PendingOffer == nil {
+		t.Fatalf("clearing r4 should mark clear and open boon offer, offer=%+v", player.PendingOffer)
+	}
+	chosen := player.PendingOffer.Choices[0]
+	client.Inbox.Push(&pb.ClientMsg{
+		Msg: &pb.ClientMsg_PickBoon{PickBoon: &pb.PickBoon{BoonId: &chosen}},
+	})
+	pump(manager, 2)
+	if !gateOpen(t, scene, "g_shortcut") {
+		t.Fatal("clearing the hut and picking a boon should open the shortcut")
 	}
 	scene.Combat.AddBuff(player, scene.Template.Boons[0])
 	scene.Do(func() { scene.travel(client, "village", 0) })
 	pump(manager, 3)
-	if player.Checkpoint != nil || len(player.Buffs) != 0 {
-		t.Fatal("leaving the dungeon should drop the checkpoint and boons")
+	if player.Checkpoint != nil || len(player.Buffs) != 0 || len(player.RunBoons) != 0 {
+		t.Fatal("leaving the dungeon should drop the checkpoint, buffs and run boons")
 	}
 	pump(manager, 200) // 副本空了一会儿就关掉
 	manager.closeIdle(time.Now().Add(time.Minute))

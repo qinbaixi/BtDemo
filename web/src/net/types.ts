@@ -196,6 +196,7 @@ export interface SelfUpdate {
   dead?: boolean;
   respawnAt?: number; // 复活的服务端时间；0 = 没死
   skins?: string[];   // 解锁了的皮肤，只在列表有变化时出现（skins_set）
+  canPick?: boolean;  // 当前是否允许切换职业 / 技能（主城、刚加入、死亡时）
 }
 
 // SelfInfo 是合并后的完整自己信息（state.self）。时间点是本地 performance.now() 毫秒。
@@ -209,6 +210,7 @@ export interface SelfInfo {
   buffs: { name: string; endsAt: number }[];
   dead: boolean;
   respawnAt: number;   // 本地复活时刻；0 = 没死
+  canPick: boolean;    // 当前是否允许切换职业 / 技能
 }
 
 export type AiStatus = 'success' | 'failure' | 'running';
@@ -266,6 +268,121 @@ export interface AiTrace {
   def: AiTreeDef | null;   // 开始观察后第一次（或换树时）才带
 }
 
+// 肉鸽祝福标签与稀有度
+export type BoonTag = 'flame' | 'frost' | 'storm' | 'bulwark' | string;
+export type BoonRarity = 'common' | 'rare' | 'epic' | string;
+
+// BoonDef 是 config/roguelike.yaml 里的一条肉鸽祝福定义（welcome 里一次发全）。
+export interface BoonDef {
+  id: string;
+  name: string;
+  desc: string;
+  tag: BoonTag;
+  rarity: BoonRarity;
+  maxStack: number;
+  cursed: boolean;
+  statsHint: string;   // 卡片上的简明数值汇总
+}
+
+// TalentDef 是主城圣坛的一项永久天赋定义（welcome 里一次发全）。
+export interface TalentDef {
+  id: string;
+  name: string;
+  desc: string;
+  maxRank: number;
+  costs: number[];     // 1..maxRank 每一级需要的魂晶
+  valueHint: string;   // 每级加成简述
+}
+
+// DungeonDef 是一个肉鸽副本的静态信息（远征公告板 / 传送门预览用，welcome 里一次发全）。
+export interface DungeonDef {
+  id: string;
+  name: string;
+  desc: string;
+  recLevel: number;
+  rooms: number;
+  bossName: string;
+  shardReward: number; // 普通难度（tier 0）基础通关魂晶
+  skins: string[];     // 该副本可解锁的外观 SkinInfo.id
+}
+
+// SynergyDef 是流派羁绊的 2 层 / 4 层说明（welcome 里一次发全）。
+export interface SynergyDef {
+  tag: BoonTag;
+  name: string;
+  tier2Desc: string;
+  tier4Desc: string;
+}
+
+export interface ActiveBoon {
+  id: string;
+  stacks: number;
+}
+
+export interface BoonOffer {
+  roomId: string;
+  choices: string[];       // 最多 3 个 BoonDef.id
+  guaranteedRare: boolean; // 至少保底 1 个稀有或史诗
+  skipShards: number;      // 跳过三选一获得的魂晶
+}
+
+export interface ActiveSynergy {
+  tag: BoonTag;
+  stacks: number;
+  tier: number;            // 激活档位：0、2 或 4
+}
+
+// RunState 是玩家当前副本局内的肉鸽构筑、待选祝福与羁绊。
+export interface RunState {
+  boons: ActiveBoon[];
+  offer: BoonOffer | null;
+  rerolls: number;
+  synergies: ActiveSynergy[];
+  runShards: number;
+}
+
+// RunSummary 是通关或撤退回城时的局内结算摘要（duration 单位：秒）。
+export interface RunSummary {
+  sceneId: string;
+  sceneName: string;
+  tier: number;
+  victory: boolean;
+  duration: number;        // 本次探索耗时（秒）
+  kills: number;
+  deaths: number;
+  roomsCleared: number;
+  roomsTotal: number;
+  shardsEarned: number;
+  firstClear: boolean;
+  newRecord: boolean;
+  boons: ActiveBoon[];
+  canContinue: boolean;    // 通关后可选择继续走完出口房间
+  totalShards: number;     // 发放奖励后的总魂晶
+}
+
+export interface TalentRank {
+  id: string;
+  rank: number;
+}
+
+// DungeonRecord 是单个副本的通关与解锁记录（bestTime 单位：秒，0 = 未通关）。
+export interface DungeonRecord {
+  sceneId: string;
+  clears: number;
+  attempts: number;
+  bestTime: number;        // 最快通关耗时（秒），0 = 未通关
+  bestKills: number;
+  bestTier: number;
+  unlockedTier: number;    // 已解锁的最高难度档位（0..2）
+}
+
+// MetaState 是客户端整理后的持久局外养成状态（按 id 建索引）。
+export interface MetaState {
+  shards: number;
+  talents: Map<string, number>;        // TalentDef.id -> rank
+  records: Map<string, DungeonRecord>; // dungeon sceneId -> DungeonRecord
+}
+
 export interface WelcomeMsg {
   t: 'welcome';
   id: number;
@@ -282,36 +399,81 @@ export interface WelcomeMsg {
   token: string;          // 断线重连时交回服务端，接着用这个角色
   resumed: boolean;       // true：还是原来的角色（重连或跟不上后的全量），清掉实体等 Enter 重发，保留玩家自己的选择
   scene: SceneInfo | null;   // 所在的场景和线（单场景的服务端不发）
+  boons: BoonDef[];          // 肉鸽祝福图鉴
+  talents: TalentDef[];      // 主城圣坛永久天赋列表
+  dungeons: DungeonDef[];    // 副本静态元数据
+  synergies: SynergyDef[];   // 流派羁绊定义
 }
 
-// PortalInfo 是一扇通往别的场景的传送门：站进去一会儿就出发。
-export interface PortalInfo { x: number; y: number; r: number; to: string; toName: string }
+export type PortalKind = 'field' | 'dungeon' | 'exit' | string;
+
+// PortalInfo 是一扇通往别的场景的传送门：野外/出口门可停留或交互出发，副本门需显式确认。
+export interface PortalInfo {
+  x: number;
+  y: number;
+  r: number;
+  to: string;
+  toName: string;
+  id: string;
+  kind: PortalKind;    // field | dungeon | exit
+  confirm: boolean;    // true = 需显式确认（不自动停留传送）
+  dwell: number;       // 自动传送停留秒数（confirm 为 true 时为 0）
+}
 
 // SceneInfo 是玩家所在的场景：哪个场景、第几线、地图文件地址、传送门；副本还有房间和门。
 export interface SceneInfo {
   id: string; name: string; line: number; map: string; portals: PortalInfo[];
   dungeon: boolean; rooms: RoomInfo[]; gates: GateInfo[];
+  town: boolean; tier: number; subtitle: string;
 }
 
 // RoomInfo 是副本里的一个房间：走进去开始刷怪。waves 为 0 是安全屋；reward 是清完给什么（heal | gear | boon）；
-// dark 是暗房（只照亮身边一小圈和点着的灵火）；key 是清完拿到的钥匙。
-export interface RoomInfo { id: string; title: string; x: number; y: number; w: number; h: number; waves: number; reward: string; dark: boolean; key: string }
+// dark 是暗房（只照亮身边一小圈和点着的灵火）；key 是清完拿到的钥匙；boss 为首领房；boonOffer 清完出三选一。
+export interface RoomInfo {
+  id: string; title: string; x: number; y: number; w: number; h: number;
+  waves: number; reward: string; dark: boolean; key: string;
+  boss: boolean; boonOffer: boolean;
+}
 
 // GateInfo 是房间之间的门：关着时挡路；to 是它通往的房间（门上画那个房间的奖励）。
-// key 是开门要的钥匙（拿到以前门上画一把锁）。
-export interface GateInfo { id: string; x: number; y: number; w: number; h: number; to: string; key: string; bare: boolean }   // bare：不画栅栏（献祭坑的石柱）
+// key 是开门要的钥匙（拿到以前门上画一把锁）；rewardHint 是门上显示的简短提示。
+export interface GateInfo {
+  id: string; x: number; y: number; w: number; h: number;
+  to: string; key: string; bare: boolean; rewardHint: string;
+}
 
 // RoomPhase：idle 还没人进来、fight 打着（门关着）、clear 清完、skipped 岔路选了另一边。
 export type RoomPhase = 'idle' | 'fight' | 'clear' | 'skipped';
 export interface RoomState { id: string; phase: RoomPhase; wave: number }
-// LevelMsg 是副本的全部进度：每个房间、开着的门。
-export interface LevelMsg { t: 'level'; rooms: RoomState[]; open: string[]; keys: string[] }
+export type RunPhase = '' | 'active' | 'victory' | 'retreated' | string;
+// LevelMsg 是副本的全部进度与本局统计（startedAt 为服务端时钟秒数）。
+export interface LevelMsg {
+  t: 'level';
+  rooms: RoomState[];
+  open: string[];
+  keys: string[];
+  runPhase: RunPhase;
+  kills: number;
+  deaths: number;
+  roomsCleared: number;
+  roomsTotal: number;
+  startedAt: number;
+  tier: number;
+}
 
 // LineInfo 是场景的一条线：人数，以及“拥挤”（soft）和“满”（hard）的人数。
 export interface LineInfo { line: number; players: number; soft: number; hard: number }
 export interface LinesMsg { t: 'lines'; scene: string; current: number; lines: LineInfo[] }
-// TravelMsg：玩家正在前往 scene（显示名），显示过场，等下一个 welcome。
-export interface TravelMsg { t: 'travel'; scene: string }
+export type TravelReason = 'enter_dungeon' | 'return_town' | 'retry' | 'portal' | 'switch_line' | '' | string;
+// TravelMsg：玩家正在前往 scene（显示名），显示过场，等下一个 welcome 且地图加载完成后再揭幕。
+export interface TravelMsg {
+  t: 'travel';
+  scene: string;
+  sceneId: string;
+  subtitle: string;
+  reason: TravelReason;
+  dungeon: boolean;
+}
 export interface EnterMsg { t: 'enter'; ents: EntityInfo[] }
 export interface LeaveMsg { t: 'leave'; ids: number[] }
 export interface StateMsg { t: 'state'; state: EntityState }
@@ -319,6 +481,9 @@ export interface EventMsg { t: 'event'; ev: GameEvent }
 export interface SelfMsg { t: 'self'; self: SelfUpdate }
 export interface ZonesMsg { t: 'zones'; zones: ZoneInfo[] }   // 整份新列表
 export interface AiMsg { t: 'ai'; trace: AiTrace }
+export interface RunMsg { t: 'run'; run: RunState }
+export interface SummaryMsg { t: 'summary'; summary: RunSummary }
+export interface MetaMsg { t: 'meta'; shards: number; talents: TalentRank[]; records: DungeonRecord[] }
 
 // ServerFrame 是一个 WebSocket 帧：服务端时间（秒）和按顺序要处理的消息。
 export interface ServerFrame { time: number; msgs: ServerMessage[] }
@@ -333,7 +498,10 @@ export interface InventoryMsg { t: 'inventory'; items: ItemSlotted[]; capacity: 
 // respawnIn 是死后还有几秒复活（0 = 不在复活中）；cooldown 是换宠物的冷却还剩几秒（0 = 没有冷却）。
 export interface PetStatusMsg { t: 'petStatus'; pet: string; entity: number; respawnIn: number; cooldown: number }
 
-export type ServerMessage = WelcomeMsg | EnterMsg | LeaveMsg | StateMsg | EventMsg | SelfMsg | ZonesMsg | AiMsg | ToastMsg | SkillBarMsg | InventoryMsg | PetStatusMsg | LinesMsg | TravelMsg | LevelMsg;
+export type ServerMessage =
+  | WelcomeMsg | EnterMsg | LeaveMsg | StateMsg | EventMsg | SelfMsg | ZonesMsg | AiMsg
+  | ToastMsg | SkillBarMsg | InventoryMsg | PetStatusMsg | LinesMsg | TravelMsg | LevelMsg
+  | RunMsg | SummaryMsg | MetaMsg;
 
 export type ClientMessage =
   | { t: 'move'; dx: number; dy: number }
@@ -347,4 +515,11 @@ export type ClientMessage =
   | { t: 'skin'; skin: string }     // 换当前职业的外观（空 = 默认）
   | { t: 'pet'; pet: string }       // 换宠物（空 = 收回）
   | { t: 'lines' }                  // 要这个场景的线路列表（回 lines）
-  | { t: 'switchLine'; line: number };   // 换到第 line 线（不在战斗中才行）
+  | { t: 'switchLine'; line: number }    // 换到第 line 线（不在战斗中才行）
+  | { t: 'interactPortal'; to: string }  // 确认通过附近传送门前往目标场景
+  | { t: 'enterDungeon'; scene: string; tier?: number } // 开启一局单人肉鸽副本（tier 默认 0）
+  | { t: 'returnTown'; retry?: boolean } // 返回主城（retry = true 则重开当前副本）
+  | { t: 'pickBoon'; boonId?: string; skip?: boolean }  // 选择三选一祝福，或 skip 换取魂晶
+  | { t: 'rerollBoon' }                  // 消耗一次重随刷新当前祝福选项
+  | { t: 'buyTalent'; talentId: string } // 升级主城圣坛永久天赋
+  | { t: 'salvageItem'; uid: number };   // 分解背包装备为魂晶

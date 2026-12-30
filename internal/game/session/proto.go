@@ -198,7 +198,7 @@ func skillBar(skills []*config.Skill) []*pb.SkillInfo {
 
 // selfInfo 是玩家自身的属性、冷却和增益效果（全部字段）。时间都是到期的时间点（Frame.time 的时钟），
 // 不是剩余毫秒数，这样它们只在施法、加 Buff 时变一次，不会每帧都变。
-func selfInfo(entity *core.Entity, now config.Millis) *pb.SelfInfo {
+func selfInfo(entity *core.Entity, now config.Millis, canPick bool) *pb.SelfInfo {
 	self := &pb.SelfInfo{
 		Lv:   core.I32(entity.Level),
 		Exp:  core.I32(entity.Exp),
@@ -225,6 +225,7 @@ func selfInfo(entity *core.Entity, now config.Millis) *pb.SelfInfo {
 		BuffsSet: proto.Bool(true),
 		Skins:    entity.UnlockedSkins,
 		SkinsSet: proto.Bool(true),
+		CanPick:  proto.Bool(canPick),
 	}
 	if entity.Dead {
 		self.RespawnAt = core.I64(entity.RespawnAt)
@@ -273,6 +274,9 @@ func selfDelta(previous, current *pb.SelfInfo) *pb.SelfInfo {
 	}
 	if previous.GetRespawnAt() != current.GetRespawnAt() {
 		delta.RespawnAt, changed = current.RespawnAt, true
+	}
+	if previous.GetCanPick() != current.GetCanPick() {
+		delta.CanPick, changed = current.CanPick, true
 	}
 	if !proto.Equal(previous.Base, current.Base) {
 		delta.Base, changed = current.Base, true
@@ -356,7 +360,15 @@ func zoneInfos(zones []*core.Zone) []*pb.Zone {
 
 // levelState 是发给客户端的副本进度。
 func levelState(level *core.Level) *pb.LevelState {
-	state := &pb.LevelState{}
+	state := &pb.LevelState{
+		RunPhase:     proto.String(level.RunPhase),
+		Kills:        core.I32(level.Kills),
+		Deaths:       core.I32(level.Deaths),
+		RoomsCleared: core.I32(level.RoomsCleared),
+		RoomsTotal:   core.I32(level.RoomsTotal),
+		StartedAt:    core.I64(level.StartedAt),
+		Tier:         core.I32(level.Tier),
+	}
 	for _, room := range level.Rooms {
 		state.Rooms = append(state.Rooms, &pb.RoomState{
 			Id:    proto.String(room.ID),
@@ -402,4 +414,210 @@ func petStatus(state *core.State, owner *core.Entity) *pb.PetStatus {
 	}
 	status.RespawnIn = core.I32(int(respawnIn))
 	return status
+}
+
+// boonDefs 是肉鸽祝福图鉴（构建一次，随 Welcome 下发）。
+func boonDefs(r *config.Roguelike) []*pb.BoonDef {
+	if r == nil || len(r.Boons) == 0 {
+		return nil
+	}
+	out := make([]*pb.BoonDef, 0, len(r.Boons))
+	for _, boon := range r.Boons {
+		out = append(out, &pb.BoonDef{
+			Id:        proto.String(boon.ID),
+			Name:      proto.String(boon.Name),
+			Desc:      proto.String(boon.Desc),
+			Tag:       proto.String(boon.Tag),
+			Rarity:    proto.String(boon.Rarity),
+			MaxStack:  core.I32(boon.MaxStack),
+			Cursed:    proto.Bool(boon.Cursed),
+			StatsHint: proto.String(boon.StatsHint),
+		})
+	}
+	return out
+}
+
+// talentDefs 是主城庇护圣坛永久天赋图鉴（构建一次，随 Welcome 下发）。
+func talentDefs(r *config.Roguelike) []*pb.TalentDef {
+	if r == nil || len(r.Talents) == 0 {
+		return nil
+	}
+	out := make([]*pb.TalentDef, 0, len(r.Talents))
+	for _, talent := range r.Talents {
+		costs := make([]int32, 0, len(talent.Costs))
+		for _, cost := range talent.Costs {
+			costs = append(costs, int32(cost))
+		}
+		out = append(out, &pb.TalentDef{
+			Id:        proto.String(talent.ID),
+			Name:      proto.String(talent.Name),
+			Desc:      proto.String(talent.Desc),
+			MaxRank:   core.I32(talent.MaxRank),
+			Costs:     costs,
+			ValueHint: proto.String(talent.ValueHint),
+		})
+	}
+	return out
+}
+
+// dungeonDefs 是全部副本的静态元数据（远征公告板与传送门预览用，构建一次，随 Welcome 下发）。
+func dungeonDefs(scenes *config.Scenes) []*pb.DungeonDef {
+	if scenes == nil {
+		return nil
+	}
+	dungeons := scenes.Dungeons()
+	if len(dungeons) == 0 {
+		return nil
+	}
+	out := make([]*pb.DungeonDef, 0, len(dungeons))
+	for _, scene := range dungeons {
+		out = append(out, &pb.DungeonDef{
+			Id:          proto.String(scene.ID),
+			Name:        proto.String(scene.Name),
+			Desc:        proto.String(scene.Desc),
+			RecLevel:    core.I32(scene.RecLevel),
+			Rooms:       core.I32(scene.CombatRoomCount()),
+			BossName:    proto.String(scene.BossName),
+			ShardReward: core.I32(scene.ShardReward),
+			Skins:       scene.DungeonSkins(),
+		})
+	}
+	return out
+}
+
+// synergyDefs 是流派羁绊说明（构建一次，随 Welcome 下发）。
+func synergyDefs(r *config.Roguelike) []*pb.SynergyDef {
+	if r == nil || len(r.Synergies) == 0 {
+		return nil
+	}
+	out := make([]*pb.SynergyDef, 0, len(r.Synergies))
+	for _, synergy := range r.Synergies {
+		out = append(out, &pb.SynergyDef{
+			Tag:       proto.String(synergy.Tag),
+			Name:      proto.String(synergy.Name),
+			Tier2Desc: proto.String(synergy.Tier2Desc),
+			Tier4Desc: proto.String(synergy.Tier4Desc),
+		})
+	}
+	return out
+}
+
+// runState 是玩家当前副本里的肉鸽构筑、待选祝福、重随次数、流派羁绊与局内魂晶。
+func runState(entity *core.Entity, r *config.Roguelike) *pb.RunState {
+	run := &pb.RunState{
+		Rerolls:   core.I32(entity.RunRerolls),
+		RunShards: core.I32(entity.RunShards),
+	}
+	if len(entity.RunBoons) > 0 {
+		seen := make(map[string]bool, len(entity.RunBoons))
+		for _, id := range entity.RunBoonOrder {
+			if stacks := entity.RunBoons[id]; stacks > 0 && !seen[id] {
+				seen[id] = true
+				run.Boons = append(run.Boons, &pb.ActiveBoon{
+					Id:     proto.String(id),
+					Stacks: core.I32(stacks),
+				})
+			}
+		}
+		var extra []string
+		for id, stacks := range entity.RunBoons {
+			if stacks > 0 && !seen[id] {
+				extra = append(extra, id)
+			}
+		}
+		slices.Sort(extra)
+		for _, id := range extra {
+			run.Boons = append(run.Boons, &pb.ActiveBoon{
+				Id:     proto.String(id),
+				Stacks: core.I32(entity.RunBoons[id]),
+			})
+		}
+	}
+	if entity.PendingOffer != nil {
+		run.Offer = &pb.BoonOffer{
+			RoomId:         proto.String(entity.PendingOffer.RoomID),
+			Choices:        append([]string(nil), entity.PendingOffer.Choices...),
+			GuaranteedRare: proto.Bool(entity.PendingOffer.GuaranteedRare),
+			SkipShards:     core.I32(entity.PendingOffer.SkipShards),
+		}
+	}
+	counts := entity.SynergyCounts(r)
+	for _, tag := range config.BoonTags {
+		if stacks := counts[tag]; stacks > 0 {
+			run.Synergies = append(run.Synergies, &pb.ActiveSynergy{
+				Tag:    proto.String(tag),
+				Stacks: core.I32(stacks),
+				Tier:   core.I32(entity.SynergyTier(r, tag)),
+			})
+		}
+	}
+	return run
+}
+
+// metaState 是玩家跨局持久化的魂晶、圣坛天赋等级与各副本历史战绩。
+func metaState(entity *core.Entity, cfg *config.Config) *pb.MetaState {
+	meta := entity.Meta
+	if meta == nil {
+		return &pb.MetaState{Shards: core.I32(0)}
+	}
+	out := &pb.MetaState{
+		Shards: core.I32(meta.Shards),
+	}
+	if len(meta.Talents) > 0 {
+		seen := make(map[string]bool, len(meta.Talents))
+		for _, talent := range cfg.Roguelike.Talents {
+			if rank := meta.Talents[talent.ID]; rank > 0 {
+				seen[talent.ID] = true
+				out.Talents = append(out.Talents, &pb.TalentRank{
+					Id:   proto.String(talent.ID),
+					Rank: core.I32(rank),
+				})
+			}
+		}
+		var extra []string
+		for id, rank := range meta.Talents {
+			if rank > 0 && !seen[id] {
+				extra = append(extra, id)
+			}
+		}
+		slices.Sort(extra)
+		for _, id := range extra {
+			out.Talents = append(out.Talents, &pb.TalentRank{
+				Id:   proto.String(id),
+				Rank: core.I32(meta.Talents[id]),
+			})
+		}
+	}
+	if len(meta.Records) > 0 {
+		seen := make(map[string]bool, len(meta.Records))
+		for _, dungeon := range cfg.Scenes.Dungeons() {
+			if rec := meta.Records[dungeon.ID]; rec != nil {
+				seen[dungeon.ID] = true
+				out.Records = append(out.Records, dungeonRecordPB(dungeon.ID, rec))
+			}
+		}
+		var extra []string
+		for id, rec := range meta.Records {
+			if rec != nil && !seen[id] {
+				extra = append(extra, id)
+			}
+		}
+		slices.Sort(extra)
+		for _, id := range extra {
+			out.Records = append(out.Records, dungeonRecordPB(id, meta.Records[id]))
+		}
+	}
+	return out
+}
+
+func dungeonRecordPB(sceneID string, rec *core.DungeonRecord) *pb.DungeonRecord {
+	return &pb.DungeonRecord{
+		SceneId:      proto.String(sceneID),
+		Clears:       core.I32(rec.Clears),
+		Attempts:     core.I32(rec.Attempts),
+		BestTimeMs:   core.I32(rec.BestTimeMs),
+		BestKills:    core.I32(rec.BestKills),
+		BestTier:     core.I32(rec.BestTier),
+		UnlockedTier: core.I32(rec.UnlockedTier),
+	}
 }

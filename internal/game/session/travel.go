@@ -10,7 +10,10 @@ import (
 // 会话对象本身跟着走：token、连接（Link）和输入队列（Inbox）都不变，所以 WebSocket 不用重连。
 
 // 换线被拒绝的原因（以提示消息发给玩家）。
-const reasonNoLines = "这里没有别的线"
+const (
+	reasonNoLines = "这里没有别的线"
+	reasonNoOffer = "当前没有待选的祝福"
+)
 
 // Host 是会话系统所在的场景，处理会话自己做不了的、跨场景的事。没有 Host 时（单场景、测试）
 // 换线一律拒绝，欢迎消息里不带场景信息。
@@ -23,6 +26,22 @@ type Host interface {
 	SwitchLine(session *Session, line int) string
 	// SceneInfo 是欢迎消息里的场景信息。
 	SceneInfo() *pb.SceneInfo
+	// IsTown 报告当前场景是不是主城（允许随时切换职业/技能、使用圣坛）。
+	IsTown() bool
+	// InteractPortal 确认通过附近通往 to 的传送门。
+	InteractPortal(session *Session, to string) string
+	// EnterDungeon 启动一个新的单人副本实例（传送门、远征公告板或重试）。
+	EnterDungeon(session *Session, scene string, tier int) string
+	// ReturnTown 从副本撤退或野外回城；retry 为 true 时在当前副本同难度重新开始。
+	ReturnTown(session *Session, retry bool) string
+	// PickBoon 选择或跳过当前待选祝福。
+	PickBoon(session *Session, boonID string, skip bool) string
+	// RerollBoon 消耗一次局内重随次数刷新待选祝福。
+	RerollBoon(session *Session) string
+	// BuyTalent 在主城圣坛升级永久天赋。
+	BuyTalent(session *Session, talentID string) string
+	// SalvageItem 分解背包物品为魂晶。
+	SalvageItem(session *Session, uid int) string
 }
 
 // SetHost 设置会话系统所在的场景。
@@ -70,6 +89,7 @@ func (sys *System) Bring(session *Session, player *core.Entity, x, y float64) {
 	session.Player = player
 	session.Watch = 0
 	session.Inbox.Take()
+	player.BindRoguelike(&sys.state.Cfg.Roguelike)
 	sys.sessions[session] = true
 	sys.byToken[session.token] = session
 	sys.byPlayer[player.ID] = session
@@ -108,9 +128,8 @@ func ReplaceLink(session *Session, link *Link) {
 // LinkIs 报告 link 是不是会话当前的连接。
 func LinkIs(session *Session, link *Link) bool { return session.link == link }
 
-// SendTravel 立即告诉玩家他正在前往场景 scene（显示名）：客户端显示过场，等下一个 Welcome。
-func (sys *System) SendTravel(session *Session, scene string) {
-	travel := &pb.Travel{Scene: &scene}
+// SendTravel 立即告诉玩家他正在前往目标场景：客户端播放转场，等下一个 Welcome。
+func (sys *System) SendTravel(session *Session, travel *pb.Travel) {
 	sys.SendNow(session, &pb.ServerMsg{Msg: &pb.ServerMsg_Travel{Travel: travel}})
 }
 

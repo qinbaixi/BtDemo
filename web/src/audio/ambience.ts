@@ -21,18 +21,60 @@ interface Bed {
   pan: StereoPannerNode | null;
 }
 
-let layers: { wind: Bed; gust: Bed; fire: Bed } | null = null;
+interface Layers {
+  master: GainNode;      // 切场景平滑淡变与过场压低总线
+  wind: Bed;
+  gust: Bed;
+  fire: Bed;
+}
+
+let layers: Layers | null = null;
 let windDrift = 0.5;             // 风的音高随机游走 0..1
 let nextBirdAt = 0;
 let nextGraveAt = 0;
 let nextCrackleAt = 0;
 let nextCryptAt = 0;
+let lastSceneId = '';
+let transitionDucked = false;
+let sceneDipUntil = 0;           // 切场景瞬间短暂压低再平滑淡入的 AudioContext 时刻
+
+// setAmbienceTransitionDuck 由 ui/transition.ts 调用：过场时轻压环境底噪，揭幕时平滑淡入。
+export function setAmbienceTransitionDuck(ducked: boolean): void {
+  transitionDucked = ducked;
+  if (!layers) return;
+  const out = ambienceOutput();
+  if (!out) return;
+  const t = out.ctx.currentTime;
+  layers.master.gain.setTargetAtTime(ducked ? 0.14 : 1, t, ducked ? 0.18 : 0.55);
+}
 
 // updateAmbience 每帧调用：算各层的权重，平滑地调过去，到时间就播一次性的声音。now 是演出时钟。
 export function updateAmbience(now: number, dt: number): void {
   const out = ambienceOutput();
   if (!out) return;
-  if (!layers) layers = startBeds(out.ctx, out.bus, out.noise);
+  const t = out.ctx.currentTime;
+  if (!layers) {
+    layers = startBeds(out.ctx, out.bus, out.noise);
+    layers.master.gain.setValueAtTime(transitionDucked ? 0.14 : 0.001, t);
+  }
+
+  const sceneId = state.scene?.id ?? '';
+  if (sceneId && sceneId !== lastSceneId) {
+    if (lastSceneId) {
+      // 换场景：先短暂压低旧环境再淡入新环境，避免生硬跳变，同时延后一次性声音以免刚进图就突兀发声
+      sceneDipUntil = t + 0.3;
+      layers.master.gain.setTargetAtTime(0.08, t, 0.12);
+    }
+    lastSceneId = sceneId;
+    nextBirdAt = Math.max(nextBirdAt, now + 1400);
+    nextGraveAt = Math.max(nextGraveAt, now + 2200);
+    nextCryptAt = Math.max(nextCryptAt, now + 1600);
+    nextCrackleAt = Math.max(nextCrackleAt, now + 800);
+  }
+
+  const targetMaster = transitionDucked ? 0.14 : t < sceneDipUntil ? 0.08 : 1;
+  layers.master.gain.setTargetAtTime(targetMaster, t, targetMaster < 0.5 ? 0.16 : 0.6);
+
   const listener = listenerPos(now);
   const zones = state.scenery?.zones ?? {};
   const weight = (kind: string) => {
@@ -43,31 +85,34 @@ export function updateAmbience(now: number, dt: number): void {
     }
     return Math.min(1, sum);
   };
-  const birds = Math.min(1, BIRD_ZONES.reduce((sum, kind) => sum + weight(kind), 0));
+  const town = !!state.scene?.town || sceneId === 'village';
+  const birds = Math.min(1, BIRD_ZONES.reduce((sum, kind) => sum + weight(kind), 0) + (town ? 0.35 : 0));
   // 亡者地穴里全是 graveyard 区域；地穴另外有滴水和骨头声，风换成闷闷的地底气流
-  const crypt = state.scene?.id === 'crypt';
+  const crypt = sceneId === 'crypt';
   const grave = crypt ? 0.5 : weight('graveyard');
   const fire = nearestFire(listener);
-  const t = out.ctx.currentTime;
 
-  // 风：随机游走的带通，墓地里更响、更低
+  // 风：随机游走的带通，主城轻柔明亮、墓地更响更低沉
   windDrift = Math.max(0, Math.min(1, windDrift + (Math.random() - 0.5) * dt * 0.0012));
-  const windFreq = (380 + 520 * windDrift) * (1 - grave * 0.45);
-  layers.wind.filter.frequency.setTargetAtTime(windFreq, t, 0.4);
-  layers.wind.gain.gain.setTargetAtTime(0.05 + grave * 0.16, t, 0.6);
+  const windFreq = (town ? 480 + 420 * windDrift : 380 + 520 * windDrift) * (1 - grave * 0.45);
+  layers.wind.filter.frequency.setTargetAtTime(windFreq, t, 0.5);
+  layers.wind.gain.gain.setTargetAtTime(town ? 0.04 : 0.05 + grave * 0.16, t, 0.7);
   // 阵风：低通噪声，音量慢慢起伏
   const gust = 0.5 + 0.5 * Math.sin(now / 3100) * Math.sin(now / 1700 + 1.3);
-  layers.gust.gain.gain.setTargetAtTime((0.02 + grave * 0.1) * gust, t, 0.5);
+  layers.gust.gain.gain.setTargetAtTime((town ? 0.015 : 0.02 + grave * 0.1) * gust, t, 0.6);
   // 火：越近越响，按方位左右
   const fireLevel = fire ? Math.pow(1 - fire.distance / FIRE_RANGE, 1.5) * 0.22 : 0;
-  layers.fire.gain.gain.setTargetAtTime(fireLevel, t, 0.3);
+  layers.fire.gain.gain.setTargetAtTime(fireLevel, t, 0.35);
   if (fire && layers.fire.pan) layers.fire.pan.pan.setTargetAtTime(Math.max(-0.7, Math.min(0.7, fire.dx / FIRE_RANGE)), t, 0.3);
+
+  // 过场遮幕或切场景淡出期间不播一次性环境音
+  if (transitionDucked || t < sceneDipUntil) return;
 
   // 一次性的声音：间隔随机，不在区域里就不播
   if (now >= nextBirdAt) {
     if (birds > 0.25 && Math.random() < birds) {
       const side = (Math.random() - 0.5) * 500;
-      play(Math.random() < 0.7 ? 'amb.bird' : 'amb.bird.trill', { x: listener.x + side, y: listener.y - 120, gain: 0.5 + birds * 0.5, bus: 'amb' });
+      play(Math.random() < 0.7 ? 'amb.bird' : 'amb.bird.trill', { x: listener.x + side, y: listener.y - 120, gain: 0.45 + birds * 0.45, bus: 'amb' });
     }
     nextBirdAt = now + 1800 + Math.random() * 4500;
   }
@@ -105,8 +150,12 @@ function nearestFire(listener: Point): { x: number; y: number; distance: number;
   return best;
 }
 
-// startBeds 建三层持续的底噪：都是循环播放的白噪声接滤波器，音量先为 0。
-function startBeds(ctx: AudioContext, bus: GainNode, noise: AudioBuffer): { wind: Bed; gust: Bed; fire: Bed } {
+// startBeds 建三层持续的底噪：都是循环播放的白噪声接滤波器，汇总进 master 再送 amb 总线。
+function startBeds(ctx: AudioContext, bus: GainNode, noise: AudioBuffer): Layers {
+  const master = ctx.createGain();
+  master.gain.value = 0;
+  master.connect(bus);
+
   const bed = (type: BiquadFilterType, frequency: number, q: number, offset: number, panned: boolean): Bed => {
     const source = ctx.createBufferSource();
     source.buffer = noise;
@@ -123,15 +172,16 @@ function startBeds(ctx: AudioContext, bus: GainNode, noise: AudioBuffer): { wind
     if (panned && ctx.createStereoPanner) {
       pan = ctx.createStereoPanner();
       gain.connect(pan);
-      pan.connect(bus);
+      pan.connect(master);
     } else {
-      gain.connect(bus);
+      gain.connect(master);
     }
     // 三层从噪声的不同位置开始，不会听出是同一段
     source.start(ctx.currentTime, offset);
     return { filter, gain, pan };
   };
   return {
+    master,
     wind: bed('bandpass', 600, 0.8, 0, false),
     gust: bed('lowpass', 260, 0.7, 0.7, false),
     fire: bed('lowpass', 420, 0.9, 1.3, true),

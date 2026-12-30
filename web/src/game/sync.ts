@@ -1,4 +1,4 @@
-// 处理服务端的帧和消息：welcome / enter / leave / state / event / self / zones / ai / toast / skills / inventory / petStatus / level，更新本地状态。
+// 处理服务端的帧和消息：welcome / enter / leave / state / event / self / zones / ai / toast / skills / inventory / petStatus / level / run / summary / meta，更新本地状态。
 
 import { gameNow } from './clock';
 import { forgetEntity, sfxAt } from '../feel/director';
@@ -14,14 +14,17 @@ import { forgetBlock } from '../input';
 import { createScenery } from '../render/scenery';
 import { loadMap } from './map';
 import type {
-  ClientMessage, EntityState, PetStatusMsg, SelfUpdate, ServerFrame, ServerMessage, SkillInfo, WelcomeMsg, ZoneInfo,
+  ClientMessage, DungeonRecord, EntityState, PetStatusMsg, RunState, SelfUpdate, ServerFrame, ServerMessage, SkillInfo,
+  TravelMsg, WelcomeMsg, ZoneInfo,
 } from '../net/types';
 import { ACTIONS } from '../render/knightActions';
 import { ZONE_FADE_MS } from '../render/zones';
-import { DEATH_MS, LERP_MS, SNAP_DIST } from './config';
+import { DEATH_MS, LERP_MS, setRoguelikeCatalogs, SNAP_DIST } from './config';
 import { onEvent } from './events';
 import { hypot } from './math';
-import { localTime, makeEntity, posOf, refreshPetNames, state, type ClientZone } from './state';
+import {
+  clearWaypoint, dismissSummary, emitGameEvent, localTime, makeEntity, posOf, refreshPetNames, state, type ClientZone,
+} from './state';
 
 export interface SyncDeps {
   send(msg: ClientMessage): void;
@@ -29,8 +32,59 @@ export interface SyncDeps {
   resendMove(): void;   // 把当前按键状态告诉服务端
 }
 
+let sender: ((msg: ClientMessage) => void) | null = null;
+let customTransition = false;
+let activeTravel: TravelMsg | null = null;
+
+// setSender 显式绑定发送函数（handleFrame 也会自动记住 deps.send）。
+export function setSender(fn: (msg: ClientMessage) => void): void {
+  sender = fn;
+}
+
+// useCustomTransition 由新的转场模块（ui/transition.ts）调用，接管转场幕布以替代旧的 lines.ts #travel。
+export function useCustomTransition(enabled = true): void {
+  customTransition = enabled;
+}
+
+export function sendClient(msg: ClientMessage): void {
+  if (sender) sender(msg);
+}
+
+export function sendInteractPortal(to: string): void {
+  sendClient({ t: 'interactPortal', to });
+}
+
+export function sendEnterDungeon(scene: string, tier = 0): void {
+  sendClient({ t: 'enterDungeon', scene, tier });
+}
+
+export function sendReturnTown(retry = false): void {
+  sendClient({ t: 'returnTown', retry });
+}
+
+export function sendPickBoon(boonId = '', skip = false): void {
+  sendClient({ t: 'pickBoon', boonId, skip });
+}
+
+export function sendSkipBoon(): void {
+  sendPickBoon('', true);
+}
+
+export function sendRerollBoon(): void {
+  sendClient({ t: 'rerollBoon' });
+}
+
+export function sendBuyTalent(talentId: string): void {
+  sendClient({ t: 'buyTalent', talentId });
+}
+
+export function sendSalvageItem(uid: number): void {
+  sendClient({ t: 'salvageItem', uid });
+}
+
 // handleFrame 处理一个 WebSocket 帧：先用帧里的服务端时间校准时钟，再按顺序处理每条消息。
 export function handleFrame(frame: ServerFrame, deps: SyncDeps): void {
+  sender = deps.send;
   const now = gameNow();
   // 偏移里含这一帧的网络延迟：取最小的那个（延迟最小的帧最接近真实偏移），每帧允许回升 1ms 以跟上时钟漂移，
   // 这样倒计时不会随网络抖动跳来跳去
@@ -114,9 +168,67 @@ function handleMessage(m: ServerMessage, now: number, deps: SyncDeps): void {
       break;
     case 'petStatus': onPetStatus(m, now); break;
     case 'lines': renderLines(m); break;
-    case 'travel': showTravel(m.scene); break;
-    case 'level': onLevel(m); break;
+    case 'travel': {
+      activeTravel = m;
+      // 离开当前场景时先关闭上一局遗留的结算窗；若是撤退回城，新的 RunSummary 会在 Welcome 之后到达
+      if (state.summary || state.summaryOpen) dismissSummary();
+      emitGameEvent('travelStart', m);
+      if (!customTransition) showTravel(m.scene);
+      break;
+    }
+    case 'level': {
+      onLevel(m);
+      if (state.level) {
+        state.level.runPhase = m.runPhase;
+        state.level.kills = m.kills;
+        state.level.deaths = m.deaths;
+        state.level.roomsCleared = m.roomsCleared;
+        state.level.roomsTotal = m.roomsTotal;
+        state.level.startedAt = localTime(m.startedAt);
+        state.level.tier = m.tier;
+      }
+      emitGameEvent('levelUpdate', state.level);
+      break;
+    }
+    case 'run': onRun(m.run); break;
+    case 'summary':
+      state.summary = m.summary;
+      emitGameEvent('runSummary', state.summary);
+      break;
+    case 'meta': {
+      const talents = new Map<string, number>();
+      for (const t of m.talents) talents.set(t.id, t.rank);
+      const records = new Map<string, DungeonRecord>();
+      for (const r of m.records) records.set(r.sceneId, r);
+      state.meta = { shards: m.shards, talents, records };
+      emitGameEvent('metaState', state.meta);
+      break;
+    }
   }
+}
+
+function onRun(run: RunState): void {
+  const prev = state.run;
+  state.run = run;
+  if (!run.offer || run.offer.choices.length === 0) state.boonOpen = false;
+  if (prev) {
+    const prevStacks = new Map(prev.boons.map((b) => [b.id, b.stacks]));
+    let pickedId = '';
+    let pickedStacks = 0;
+    for (const b of run.boons) {
+      if (b.stacks > (prevStacks.get(b.id) ?? 0)) {
+        pickedId = b.id;
+        pickedStacks = b.stacks;
+        break;
+      }
+    }
+    if (pickedId) {
+      emitGameEvent('boonPicked', { boonId: pickedId, stacks: pickedStacks, skipped: false });
+    } else if (prev.offer && !run.offer) {
+      emitGameEvent('boonPicked', { boonId: '', stacks: 0, skipped: true });
+    }
+  }
+  emitGameEvent('runState', run);
 }
 
 // onPetStatus 记下自己宠物的状态：选的是哪只、实体 id、复活和换宠物冷却还剩多久。
@@ -190,9 +302,19 @@ function onWelcome(m: WelcomeMsg, deps: SyncDeps): void {
   state.scene = m.scene;
   // 换了场景或线：新线的时钟和原来差不多，但不保证一样，下一帧重新取时钟偏移
   if (prevScene && m.scene && (prevScene.id !== m.scene.id || prevScene.line !== m.scene.line)) state.clockSynced = false;
-  hideTravel();
+  // 关键：这里不撤掉过场幕布！等下方 loadScene() 下载并创建完地表后再撤，彻底消除实体悬空黑底的闪烁。
   renderSceneBadge();
   resetLevel();
+  emitGameEvent('levelUpdate', null);
+  setRoguelikeCatalogs({ boons: m.boons, talents: m.talents, dungeons: m.dungeons, synergies: m.synergies });
+  if (state.run !== null || state.boonOpen) {
+    state.run = null;
+    state.boonOpen = false;
+    emitGameEvent('runState', null);
+  }
+  if (m.scene?.dungeon && (state.summary || state.summaryOpen)) dismissSummary();
+  if (prevScene && m.scene && prevScene.id !== m.scene.id) clearWaypoint();
+
   state.myId = m.id;
   state.map = m.map || state.map;
   state.cell = (m.aoi && m.aoi.cell) || state.cell;
@@ -228,10 +350,21 @@ function onWelcome(m: WelcomeMsg, deps: SyncDeps): void {
     state.self = null;
     state.cds = {};
     state.target = 0;
+    state.summary = null;
+    state.summaryOpen = false;
+    state.meta = { shards: 0, talents: new Map(), records: new Map() };
+    clearWaypoint();
   }   // resumed：自己的信息接着用，服务端随后发的全量 self 会整份覆盖
   state.hoverSlot = 0;
 
-  loadScene().catch((err) => console.error('场景创建失败', err));
+  const travel = activeTravel;
+  activeTravel = null;
+  void loadScene().then((current) => {
+    if (!current) return;
+    if (!customTransition) hideTravel();
+    emitGameEvent('sceneReady', { scene: state.scene, travel, resumed: m.resumed });
+    emitGameEvent('sceneLoaded', state.scene);
+  });
   state.obstacles = m.obstacles || [];
   state.aiPath = null;
 
@@ -311,7 +444,7 @@ function onState(s: EntityState, now: number): void {
 // onSelf 把自己的增量信息合并进 state.self。时间点（冷却结束、Buff 结束、复活）用服务端时钟，这里换成本地时间。
 function onSelf(u: SelfUpdate, now: number): void {
   const prev = state.self;
-  const merged = prev ?? { lv: 1, exp: 0, next: 0, hp: 0, buffs: [], dead: false, respawnAt: 0 };
+  const merged = prev ?? { lv: 1, exp: 0, next: 0, hp: 0, buffs: [], dead: false, respawnAt: 0, canPick: false };
   if (u.lv !== undefined) merged.lv = u.lv;
   if (u.exp !== undefined) merged.exp = u.exp;
   if (u.next !== undefined) merged.next = u.next;
@@ -325,6 +458,7 @@ function onSelf(u: SelfUpdate, now: number): void {
   }
   if (u.respawnAt !== undefined) merged.respawnAt = localTime(u.respawnAt);
   if (u.skins) state.unlockedSkins = new Set(u.skins);
+  if (u.canPick !== undefined) merged.canPick = u.canPick;
   const wasDead = !!prev?.dead;
   if (u.dead !== undefined) merged.dead = u.dead;
   state.self = merged;
@@ -332,12 +466,13 @@ function onSelf(u: SelfUpdate, now: number): void {
   if (merged.dead && !wasDead) openPicker('death');
   renderSelf();
   renderBagStats();
+  emitGameEvent('selfUpdate', merged);
 }
 
 // loadScene 下载地图并建场景。每次 welcome 都重新下载（服务端可能换了地图），
-// 内容没变就不重画。第一次下载完成前画面只有角色，没有地表；下载失败时保留原来的场景。
+// 内容没变就不重画。返回 true 表示本次加载仍是最新一次 welcome（未被更新的切图打断）。
 let sceneLoad = 0;
-async function loadScene(): Promise<void> {
+async function loadScene(): Promise<boolean> {
   const seq = ++sceneLoad;
   const { w, h } = state.map;
   let map = null;
@@ -346,11 +481,16 @@ async function loadScene(): Promise<void> {
   } catch (err) {
     console.error('地图加载失败', err);
     showToast('地图加载失败，刷新页面重试');
-    if (state.scenery) return;
+    if (state.scenery) return seq === sceneLoad;
   }
-  if (seq !== sceneLoad) return;   // 期间又收到了新的 welcome
+  if (seq !== sceneLoad) return false;   // 期间又收到了新的 welcome
   const key = `${state.scene?.id ?? ''}:${w}x${h}:${map?.key ?? ''}`;
-  if (state.scenery && state.sceneKey === key) return;
-  state.scenery = createScenery(w, h, map);
-  state.sceneKey = key;
+  if (state.scenery && state.sceneKey === key) return true;
+  try {
+    state.scenery = createScenery(w, h, map);
+    state.sceneKey = key;
+  } catch (err) {
+    console.error('场景创建失败', err);
+  }
+  return seq === sceneLoad;
 }

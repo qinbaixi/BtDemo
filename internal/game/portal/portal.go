@@ -12,6 +12,9 @@ import (
 // Dwell 是站进传送门多少毫秒后出发：路过时擦一下不会被传走。
 const Dwell config.Millis = 600
 
+// InteractMargin 是玩家按交互键确认传送门时允许的额外距离（像素，叠加在 portal.Radius 之上）。
+const InteractMargin = 80
+
 // arriveGap 是到达时离传送门中心多远（朝出生点的方向）：落在门外，不会马上又被传回去。
 const arriveGap = 90
 
@@ -30,7 +33,34 @@ func New(state *core.State) *System {
 // List 是这个场景的传送门。
 func (sys *System) List() []config.Portal { return sys.portals }
 
-// Tick 检查 players 列出的每个玩家：活着、在传送门里站够了 Dwell 秒的，调用 travel。
+// NeedsConfirm 报告通过这扇传送门是否必须由玩家显式确认（通往副本的入口门不自动驻留传送）。
+func (sys *System) NeedsConfirm(portal *config.Portal) bool {
+	if portal == nil || sys.state == nil || sys.state.Cfg == nil {
+		return false
+	}
+	target := sys.state.Cfg.Scenes.Scene(portal.To)
+	return target != nil && target.Dungeon()
+}
+
+// FindNear 查找位于 player 附近（距离不超过 portal.Radius + margin）且通往 to 的传送门。
+func (sys *System) FindNear(player *core.Entity, to string, margin float64) *config.Portal {
+	if player == nil || to == "" {
+		return nil
+	}
+	for i := range sys.portals {
+		portal := &sys.portals[i]
+		if portal.To != to {
+			continue
+		}
+		if math.Hypot(player.X-float64(portal.X), player.Y-float64(portal.Y)) <= float64(portal.Radius)+margin {
+			return portal
+		}
+	}
+	return nil
+}
+
+// Tick 检查 players 列出的每个玩家：活着、在无需确认的传送门里站够了 Dwell 毫秒的，调用 travel。
+// 副本入口传送门（NeedsConfirm == true）绝不自动传走，须由玩家通过 InteractPortal / EnterDungeon 确认。
 // 没站在传送门里的玩家清掉计时。
 func (sys *System) Tick(
 	players func(fn func(*core.Entity)),
@@ -45,7 +75,7 @@ func (sys *System) Tick(
 	var readyAt []*config.Portal
 	players(func(player *core.Entity) {
 		portal := sys.inside(player)
-		if portal == nil || player.Dead {
+		if portal == nil || player.Dead || sys.NeedsConfirm(portal) {
 			return
 		}
 		since, ok := sys.standing[player.ID]

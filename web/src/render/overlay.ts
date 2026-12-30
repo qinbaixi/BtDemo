@@ -2,10 +2,10 @@
 // 这些在光照和后期处理之上，不发光、不调色，文字用 Canvas 2D 画更清晰。
 
 import { ACT_NAMES, DISPLAY, FONT, NAME_COLOR } from '../game/config';
-import { clamp, fmt } from '../game/math';
-import { headY, posOf, state, type ClientEntity, type Point } from '../game/state';
+import { clamp, fmt, hypot } from '../game/math';
+import { clearWaypoint, headY, posOf, state, type ClientEntity, type Point } from '../game/state';
 import { drawGateRewards } from './gates';
-import { drawPortalLabels } from './portals';
+import { drawPortalLabels, portalColorHex } from './portals';
 
 let ctx: CanvasRenderingContext2D;
 let canvas: HTMLCanvasElement;
@@ -22,7 +22,7 @@ export function resizeOverlay(dpr: number): void {
 
 /**
  * drawOverlay 画一帧叠加层。shake 是镜头冲击偏移，zoom 是缩放冲击，ents 是本帧可见实体和它们的绘制位置。
- * 顺序：目标连线 → 碰撞体 → AI 路径 → 头顶文字 → 气泡 → 飘字 → 调试跟踪标记 → 暗角 → 受伤红边 → 连击数。
+ * 顺序：目标连线 → 碰撞体 → AI 路径 → 头顶文字 → 气泡 → 飘字 → 调试跟踪标记 → 暗角 → 受伤红边 → 屏幕边缘路标 → 连击数。
  * 技能特效和环境粒子都在 Pixi 里画（world.ts 的 drawOverFx），这里只画文字和线条。
  */
 export function drawOverlay(
@@ -47,8 +47,10 @@ export function drawOverlay(
   drawBubbles(now);
   drawFloats(now);
   if (state.debugWatch) drawWatchMark(ents, now);   // 画在名字、气泡、飘字上面，不会被挡住
+  drawWaypointBeacon(mp, now);
   drawVignette();
   drawHurt(now);
+  drawNavigationIndicators(mp, now);
   drawCombo(now);
 }
 
@@ -495,7 +497,8 @@ function drawCombo(now: number): void {
   const pop = age < 120 ? 1 + 0.35 * (1 - age / 120) : 1;
   const alpha = age < 1600 ? 1 : 1 - (age - 1600) / 400;
   const x = w - 70;
-  const y = h * 0.36;
+  // 留出右上角主城功能栏（#hub-bar 底部约 292px）的垂直空间，避免连击数字与按钮重叠
+  const y = Math.min(h - 80, Math.max(h * 0.5, 345));
   ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
   ctx.save();
   ctx.globalAlpha = alpha;
@@ -524,5 +527,269 @@ function drawCombo(now: number): void {
   ctx.fillRect(-60, 28, 60, 3);
   ctx.fillStyle = '#e8b65a';
   ctx.fillRect(-60 * left, 28, 60 * left, 3);
+  ctx.restore();
+}
+
+const WAYPOINT_CLEAR_DIST = 90;
+
+// drawWaypointBeacon 在世界坐标下给可见的远征/路标目标画一道金色菱形信标，靠近 90px 自动清除。
+function drawWaypointBeacon(mp: Point | null, now: number): void {
+  const wp = state.waypoint;
+  if (!wp) return;
+  if (mp && hypot(mp.x, mp.y, wp.x, wp.y) <= WAYPOINT_CLEAR_DIST) {
+    clearWaypoint();
+    return;
+  }
+  const cam = state.cam;
+  const margin = 24;
+  if (wp.x < cam.x + margin || wp.x > cam.x + cam.w - margin || wp.y < cam.y + margin || wp.y > cam.y + cam.h - margin) {
+    return; // 屏幕外由 drawNavigationIndicators 画边缘指向箭头
+  }
+  const bob = Math.sin(now / 260) * 5;
+  const pulse = 0.5 + 0.5 * Math.sin(now / 220);
+  ctx.save();
+  // 地面光环
+  ctx.save();
+  ctx.translate(wp.x, wp.y);
+  ctx.scale(1, 0.5);
+  ctx.strokeStyle = `rgba(255,213,74,${(0.45 + 0.35 * pulse).toFixed(3)})`;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.arc(0, 0, 22 + pulse * 6, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+
+  // 悬浮金色菱形指引标
+  const y = wp.y - 46 + bob;
+  ctx.translate(wp.x, y);
+  ctx.beginPath();
+  ctx.moveTo(0, -12);
+  ctx.lineTo(9, 0);
+  ctx.lineTo(0, 12);
+  ctx.lineTo(-9, 0);
+  ctx.closePath();
+  ctx.fillStyle = '#ffd54a';
+  ctx.strokeStyle = '#09060c';
+  ctx.lineWidth = 2.6;
+  ctx.stroke();
+  ctx.fill();
+
+  // 标牌文字
+  if (wp.label) {
+    ctx.font = `bold 12px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = 'rgba(7,4,10,0.92)';
+    ctx.strokeText(wp.label, 0, -18);
+    ctx.fillStyle = '#fbe9c0';
+    ctx.fillText(wp.label, 0, -18);
+  }
+  ctx.restore();
+}
+
+interface NavTarget {
+  x: number;
+  y: number;
+  label: string;
+  color: string;
+  priority?: boolean;
+}
+
+// drawNavigationIndicators 在屏幕空间画屏幕边缘方向箭头：
+//   1. 激活中的 state.waypoint（远征公告板路标）
+//   2. 晨曦村无路标时，指向屏幕外的「黑松林道」与「亡者墓园」传送门
+//   3. 副本清完房间且无待选祝福时，指向屏幕外已解锁的前进门或出口传送门
+function drawNavigationIndicators(mp: Point | null, now: number): void {
+  const scene = state.scene;
+  if (!scene || !mp) return;
+  const targets: NavTarget[] = [];
+
+  if (state.waypoint) {
+    targets.push({
+      x: state.waypoint.x,
+      y: state.waypoint.y,
+      label: state.waypoint.label || '目标指引',
+      color: '#ffd54a',
+      priority: true,
+    });
+  } else if (scene.town || scene.id === 'village') {
+    for (const portal of scene.portals) {
+      if (portal.to !== 'wolf_trail' && portal.to !== 'graveyard') continue;
+      targets.push({
+        x: portal.x,
+        y: portal.y,
+        label: portal.toName,
+        color: portalColorHex(portal),
+      });
+    }
+  } else if (scene.dungeon && state.level && !state.run?.offer && !state.boonOpen && !state.summaryOpen) {
+    const level = state.level;
+    const fighting = [...level.rooms.values()].some((r) => r.phase === 'fight');
+    const anyCleared = [...level.rooms.values()].some((r) => r.phase === 'clear');
+    const currentRoom = scene.rooms.find(
+      (r) => mp.x >= r.x && mp.x <= r.x + r.w && mp.y >= r.y && mp.y <= r.y + r.h,
+    );
+    const inClearedOrSafe = !currentRoom || level.rooms.get(currentRoom.id)?.phase === 'clear' || currentRoom.waves === 0;
+
+    if (!fighting && (anyCleared || level.runPhase === 'victory') && inClearedOrSafe) {
+      // 找所有已打开且通往未探索房间的门（排除可破坏石柱 bare 门）
+      const openForward = scene.gates.filter((g) => {
+        if (g.bare || !g.to || !level.open.has(g.id)) return false;
+        const rs = level.rooms.get(g.to);
+        return rs?.phase === 'idle';
+      });
+      // 若同时存在主线门和密室门，优先指引主线门；岔路（r3a / r3b）可同时标出
+      const mainForward = openForward.filter((g) => g.to !== 'secret');
+      const pickGates = mainForward.length > 0 ? mainForward : openForward;
+      pickGates.sort((a, b) => {
+        const da = hypot(mp.x, mp.y, a.x + a.w / 2, a.y + a.h / 2);
+        const db = hypot(mp.x, mp.y, b.x + b.w / 2, b.y + b.h / 2);
+        return da - db;
+      });
+      for (const gate of pickGates.slice(0, 2)) {
+        const room = scene.rooms.find((r) => r.id === gate.to);
+        const isExitRoom = room?.id === 'r7' || (room?.waves === 0 && !room.reward);
+        const label = gate.rewardHint
+          ? gate.rewardHint
+          : room?.boss
+            ? '首领房'
+            : isExitRoom
+              ? '前往出口'
+              : room?.title || '前方通路';
+        targets.push({
+          x: gate.x + gate.w / 2,
+          y: gate.y + gate.h / 2,
+          label,
+          color: room?.boss ? '#ff6b5a' : isExitRoom ? '#ffd97d' : '#58d68d',
+        });
+      }
+      // 所有战斗房间都已走完（或在出口房 r7 / 胜利状态）：指引出口传送门
+      if (targets.length === 0) {
+        const r7 = scene.rooms.find((r) => r.id === 'r7');
+        const exitPortal = scene.portals.find((p) => p.kind === 'exit')
+          || (r7 && scene.portals.find((p) => p.x >= r7.x - 80 && p.x <= r7.x + r7.w + 80 && p.y >= r7.y - 80 && p.y <= r7.y + r7.h + 80))
+          || scene.portals[scene.portals.length - 1];
+        if (exitPortal) {
+          targets.push({
+            x: exitPortal.x,
+            y: exitPortal.y,
+            label: `出口 · ${exitPortal.toName}`,
+            color: '#ffd97d',
+          });
+        }
+      }
+    }
+  }
+
+  if (targets.length === 0) return;
+
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const cam = state.cam;
+  ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+  for (const target of targets) {
+    drawEdgeIndicator(target, mp, cam, vw, vh, now);
+  }
+}
+
+function drawEdgeIndicator(
+  target: NavTarget,
+  mp: Point,
+  cam: { x: number; y: number; w: number; h: number },
+  vw: number,
+  vh: number,
+  now: number,
+): void {
+  const sx = target.x - cam.x;
+  const sy = target.y - cam.y;
+  const padX = 48;
+  const padTop = 64;
+  const padBottom = 92;
+  // 目标已经在视野内就不再画屏幕边缘箭头
+  if (sx >= padX && sx <= vw - padX && sy >= padTop && sy <= vh - padBottom) return;
+
+  const cx = vw / 2;
+  const cy = vh / 2;
+  const dx = sx - cx;
+  const dy = sy - cy;
+  const angle = Math.atan2(dy, dx);
+  const halfW = Math.max(40, cx - padX);
+  const halfH = Math.max(40, cy - Math.max(padTop, padBottom));
+  const scaleX = Math.abs(dx) > 1e-3 ? halfW / Math.abs(dx) : Infinity;
+  const scaleY = Math.abs(dy) > 1e-3 ? halfH / Math.abs(dy) : Infinity;
+  const k = Math.min(scaleX, scaleY);
+  const ex = clamp(cx + dx * k, padX, vw - padX);
+  const ey = clamp(cy + dy * k, padTop, vh - padBottom);
+
+  const distM = Math.max(1, Math.round(hypot(mp.x, mp.y, target.x, target.y) / 32));
+  const bob = Math.sin(now / (target.priority ? 180 : 280)) * (target.priority ? 3.5 : 2.5);
+  const alpha = target.priority ? 0.96 : 0.82;
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+
+  // 金色/主题色菱形方向箭头
+  ctx.save();
+  ctx.translate(ex + Math.cos(angle) * bob, ey + Math.sin(angle) * bob);
+  ctx.rotate(angle);
+  ctx.beginPath();
+  ctx.moveTo(13, 0);
+  ctx.lineTo(-4, -9);
+  ctx.lineTo(-10, 0);
+  ctx.lineTo(-4, 9);
+  ctx.closePath();
+  ctx.fillStyle = target.color;
+  ctx.strokeStyle = '#09060c';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.fill();
+  // 中心亮芯
+  ctx.beginPath();
+  ctx.moveTo(6, 0);
+  ctx.lineTo(-2, -3.5);
+  ctx.lineTo(-5, 0);
+  ctx.lineTo(-2, 3.5);
+  ctx.closePath();
+  ctx.fillStyle = '#fff9e6';
+  ctx.fill();
+  ctx.restore();
+
+  // 文字标牌放在箭头往屏幕内侧缩进一点的位置，防止裁出屏幕
+  const inwardX = ex - Math.cos(angle) * 26;
+  const inwardY = ey - Math.sin(angle) * 22;
+  const text = `${target.label} · ${distM}m`;
+  ctx.font = `bold 12px ${FONT}`;
+  const tw = ctx.measureText(text).width;
+  const pillW = tw + 14;
+  const pillH = 20;
+  const px = clamp(inwardX, pillW / 2 + 12, vw - pillW / 2 - 12);
+  const py = clamp(inwardY, padTop - 8, vh - padBottom + 8);
+
+  const rx = px - pillW / 2;
+  const ry = py - pillH / 2;
+  const cut = 4;
+  ctx.beginPath();
+  ctx.moveTo(rx + cut, ry);
+  ctx.lineTo(rx + pillW - cut, ry);
+  ctx.lineTo(rx + pillW, ry + cut);
+  ctx.lineTo(rx + pillW, ry + pillH - cut);
+  ctx.lineTo(rx + pillW - cut, ry + pillH);
+  ctx.lineTo(rx + cut, ry + pillH);
+  ctx.lineTo(rx, ry + pillH - cut);
+  ctx.lineTo(rx, ry + cut);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(9,6,12,0.88)';
+  ctx.fill();
+  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = target.color;
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#fbe9c0';
+  ctx.fillText(text, px, py + 0.5);
   ctx.restore();
 }

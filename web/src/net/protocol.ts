@@ -6,8 +6,9 @@
 
 import { btdemo } from './pb';
 import type {
-  AiTrace, ClassInfo, AiTreeDef, AiTreeNode, ClientMessage, EntityInfo, GameEvent, ItemInfo, ItemSlotted, Obstacle, PetInfo, SelfInfo,
-  EntityState, RoomPhase, SelfUpdate, ServerFrame, ServerMessage,
+  ActiveBoon, ActiveSynergy, AiTrace, AiTreeDef, AiTreeNode, BoonDef, BoonOffer, ClassInfo, ClientMessage,
+  DungeonDef, DungeonRecord, EntityInfo, EntityState, GameEvent, ItemInfo, ItemSlotted, Obstacle, PetInfo,
+  RoomPhase, RunState, RunSummary, SelfUpdate, ServerFrame, ServerMessage, SynergyDef, TalentDef, TalentRank,
 } from './types';
 
 const EVENT_KIND: Record<string, GameEvent['k']> = {
@@ -122,6 +123,101 @@ function petInfo(p: any): PetInfo {
   return { id: p.id, name: p.name, desc: p.desc || '', color: p.color || '#e8b65a', model: p.model || '' };
 }
 
+function toNum(v: any): number {
+  if (typeof v === 'number') return v;
+  if (v && typeof v.toNumber === 'function') return v.toNumber();
+  return 0;
+}
+
+function boonDef(b: any): BoonDef {
+  return {
+    id: b.id || '', name: b.name || '', desc: b.desc || '', tag: b.tag || '',
+    rarity: b.rarity || 'common', maxStack: b.maxStack || 1, cursed: !!b.cursed, statsHint: b.statsHint || '',
+  };
+}
+
+function talentDef(t: any): TalentDef {
+  return {
+    id: t.id || '', name: t.name || '', desc: t.desc || '',
+    maxRank: t.maxRank || 0, costs: (t.costs || []).slice(), valueHint: t.valueHint || '',
+  };
+}
+
+function dungeonDef(d: any): DungeonDef {
+  return {
+    id: d.id || '', name: d.name || '', desc: d.desc || '',
+    recLevel: d.recLevel || 1, rooms: d.rooms || 0, bossName: d.bossName || '',
+    shardReward: d.shardReward || 0, skins: (d.skins || []).slice(),
+  };
+}
+
+function synergyDef(s: any): SynergyDef {
+  return {
+    tag: s.tag || '', name: s.name || '', tier2Desc: s.tier2Desc || '', tier4Desc: s.tier4Desc || '',
+  };
+}
+
+function activeBoon(b: any): ActiveBoon {
+  return { id: b.id || '', stacks: b.stacks || 0 };
+}
+
+function boonOffer(o: any): BoonOffer {
+  return {
+    roomId: o.roomId || '', choices: (o.choices || []).slice(),
+    guaranteedRare: !!o.guaranteedRare, skipShards: o.skipShards || 0,
+  };
+}
+
+function activeSynergy(s: any): ActiveSynergy {
+  return { tag: s.tag || '', stacks: s.stacks || 0, tier: s.tier || 0 };
+}
+
+function runState(r: any): RunState {
+  return {
+    boons: (r.boons || []).map(activeBoon),
+    offer: r.offer ? boonOffer(r.offer) : null,
+    rerolls: r.rerolls || 0,
+    synergies: (r.synergies || []).map(activeSynergy),
+    runShards: r.runShards || 0,
+  };
+}
+
+function runSummary(s: any): RunSummary {
+  return {
+    sceneId: s.sceneId || '',
+    sceneName: s.sceneName || '',
+    tier: s.tier || 0,
+    victory: !!s.victory,
+    duration: sec(s.durationMs || 0),
+    kills: s.kills || 0,
+    deaths: s.deaths || 0,
+    roomsCleared: s.roomsCleared || 0,
+    roomsTotal: s.roomsTotal || 0,
+    shardsEarned: s.shardsEarned || 0,
+    firstClear: !!s.firstClear,
+    newRecord: !!s.newRecord,
+    boons: (s.boons || []).map(activeBoon),
+    canContinue: !!s.canContinue,
+    totalShards: s.totalShards || 0,
+  };
+}
+
+function talentRank(t: any): TalentRank {
+  return { id: t.id || '', rank: t.rank || 0 };
+}
+
+function dungeonRecord(r: any): DungeonRecord {
+  return {
+    sceneId: r.sceneId || '',
+    clears: r.clears || 0,
+    attempts: r.attempts || 0,
+    bestTime: sec(r.bestTimeMs || 0),
+    bestKills: r.bestKills || 0,
+    bestTier: r.bestTier || 0,
+    unlockedTier: r.unlockedTier || 0,
+  };
+}
+
 // 自己的信息是增量：只保留出现了的字段；cds、buffs、skins 只在 cdsSet、buffsSet、skinsSet 为 true 时出现
 function self(s: any): SelfUpdate {
   const { cds, buffs, cdsSet, buffsSet, skins, skinsSet, ...rest } = s;
@@ -152,8 +248,7 @@ export function createProtocol(): Protocol {
       if (m) msgs.push(m);
     }
     // int64 在 protobuf.js 里可能解成 Long，统一换成 number
-    const time: any = frame.time;
-    return { time: sec(typeof time === 'number' ? time : time.toNumber()), msgs };
+    return { time: sec(toNum(frame.time)), msgs };
   }
 
   // roomPhase 把 RoomPhase（数字或枚举名）换成小写的名字
@@ -182,13 +277,28 @@ export function createProtocol(): Protocol {
           resumed: !!w.resumed,
           scene: w.scene ? {
             id: w.scene.id, name: w.scene.name, line: w.scene.line, map: w.scene.map,
-            portals: (w.scene.portals || []).map((p: any) => ({ x: p.x, y: p.y, r: p.r, to: p.to, toName: p.toName })),
+            portals: (w.scene.portals || []).map((p: any) => ({
+              x: p.x, y: p.y, r: p.r, to: p.to, toName: p.toName,
+              id: p.id || '', kind: p.kind || '', confirm: !!p.confirm, dwell: sec(p.dwell || 0),
+            })),
             dungeon: !!w.scene.dungeon,
             rooms: (w.scene.rooms || []).map((r: any) => ({
-              id: r.id, title: r.title, x: r.x, y: r.y, w: r.w, h: r.h, waves: r.waves || 0, reward: r.reward || '', dark: !!r.dark, key: r.key || '',
+              id: r.id, title: r.title, x: r.x, y: r.y, w: r.w, h: r.h,
+              waves: r.waves || 0, reward: r.reward || '', dark: !!r.dark, key: r.key || '',
+              boss: !!r.boss, boonOffer: !!r.boonOffer,
             })),
-            gates: (w.scene.gates || []).map((g: any) => ({ id: g.id, x: g.x, y: g.y, w: g.w, h: g.h, to: g.to || '', key: g.key || '', bare: !!g.bare })),
+            gates: (w.scene.gates || []).map((g: any) => ({
+              id: g.id, x: g.x, y: g.y, w: g.w, h: g.h, to: g.to || '', key: g.key || '',
+              bare: !!g.bare, rewardHint: g.rewardHint || '',
+            })),
+            town: !!w.scene.town,
+            tier: w.scene.tier || 0,
+            subtitle: w.scene.subtitle || '',
           } : null,
+          boons: (w.boons || []).map(boonDef),
+          talents: (w.talents || []).map(talentDef),
+          dungeons: (w.dungeons || []).map(dungeonDef),
+          synergies: (w.synergies || []).map(synergyDef),
         };
       }
       case 'enter': return { t: 'enter', ents: (m.enter.ents || []).map(entity) };
@@ -207,16 +317,38 @@ export function createProtocol(): Protocol {
         t: 'lines', scene: m.lines.scene, current: m.lines.current,
         lines: (m.lines.lines || []).map((l: any) => ({ line: l.line, players: l.players || 0, soft: l.soft, hard: l.hard })),
       };
-      case 'travel': return { t: 'travel', scene: m.travel.scene };
+      case 'travel': return {
+        t: 'travel',
+        scene: m.travel.scene,
+        sceneId: m.travel.sceneId || '',
+        subtitle: m.travel.subtitle || '',
+        reason: m.travel.reason || '',
+        dungeon: !!m.travel.dungeon,
+      };
       case 'level': return {
         t: 'level',
         rooms: (m.level.rooms || []).map((r: any) => ({ id: r.id, phase: roomPhase(r.phase), wave: r.wave || 0 })),
         open: m.level.open || [],
         keys: m.level.keys || [],
+        runPhase: m.level.runPhase || '',
+        kills: m.level.kills || 0,
+        deaths: m.level.deaths || 0,
+        roomsCleared: m.level.roomsCleared || 0,
+        roomsTotal: m.level.roomsTotal || 0,
+        startedAt: sec(toNum(m.level.startedAt)),
+        tier: m.level.tier || 0,
       };
       case 'petStatus': return {
         t: 'petStatus', pet: m.petStatus.pet || '', entity: m.petStatus.entity || 0,
         respawnIn: sec(m.petStatus.respawnIn || 0), cooldown: sec(m.petStatus.cooldown || 0),
+      };
+      case 'run': return { t: 'run', run: runState(m.run) };
+      case 'summary': return { t: 'summary', summary: runSummary(m.summary) };
+      case 'meta': return {
+        t: 'meta',
+        shards: m.meta.shards || 0,
+        talents: (m.meta.talents || []).map(talentRank),
+        records: (m.meta.records || []).map(dungeonRecord),
       };
     }
     return null;
@@ -241,6 +373,13 @@ export function createProtocol(): Protocol {
       case 'pet': body = { pet: { pet: o.pet || '' } }; break;
       case 'lines': body = { lines: {} }; break;
       case 'switchLine': body = { switchLine: { line: o.line } }; break;
+      case 'interactPortal': body = { interactPortal: { to: o.to } }; break;
+      case 'enterDungeon': body = { enterDungeon: { scene: o.scene, tier: o.tier ?? 0 } }; break;
+      case 'returnTown': body = { returnTown: { retry: !!o.retry } }; break;
+      case 'pickBoon': body = { pickBoon: { boonId: o.boonId || '', skip: !!o.skip } }; break;
+      case 'rerollBoon': body = { rerollBoon: {} }; break;
+      case 'buyTalent': body = { buyTalent: { talentId: o.talentId } }; break;
+      case 'salvageItem': body = { salvageItem: { uid: o.uid } }; break;
       default: return null;
     }
     const data = btdemo.ClientMsg.encode(btdemo.ClientMsg.create(body)).finish();

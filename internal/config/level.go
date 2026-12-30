@@ -92,6 +92,10 @@ type LevelRoom struct {
 	// Skins 是清完这个房间解锁的皮肤（首次通关奖励，world.yaml 职业皮肤里写了 unlock 的），
 	// 发给房间里的每个玩家，已经解锁过的不再提示
 	Skins []string `yaml:"skins"`
+	// Boss 表示这是副本的首领房：清完触发通关结算。
+	Boss bool `yaml:"boss"`
+	// BoonOffer 表示清完该房间后触发一次 3 选 1 肉鸽祝福选择（同时 reward: boon 的房间保底稀有以上）。
+	BoonOffer bool `yaml:"boon_offer"`
 
 	Area *RoomArea `yaml:"-"` // 地图上的范围，由 validateLevel 填上
 }
@@ -211,6 +215,12 @@ func (cfg *Config) validateLevel(scene *Scene, label string) error {
 		}
 		return nil
 	}
+	if scene.Town {
+		return fmt.Errorf("%s: a dungeon cannot be marked town", label)
+	}
+	if scene.RecLevel < 0 || scene.ShardReward < 0 {
+		return fmt.Errorf("%s: rec_level and shard_reward must not be negative", label)
+	}
 	areas := map[string]*RoomArea{}
 	for i := range layout.Rooms {
 		area := &layout.Rooms[i]
@@ -240,6 +250,7 @@ func (cfg *Config) validateLevel(scene *Scene, label string) error {
 		}
 	}
 	needBoons := false
+	bossCount := 0
 	seen := map[string]bool{}
 	for _, room := range scene.Rooms {
 		owner := fmt.Sprintf("%s: room %s", label, room.ID)
@@ -250,6 +261,12 @@ func (cfg *Config) validateLevel(scene *Scene, label string) error {
 			return fmt.Errorf("%s is listed twice", owner)
 		}
 		seen[room.ID] = true
+		if room.Boss {
+			bossCount++
+			if len(room.Waves) == 0 {
+				return fmt.Errorf("%s is marked boss but has no waves", owner)
+			}
+		}
 		if !slices.Contains([]string{"", RewardHeal, RewardGear, RewardBoon}, room.Reward) {
 			return fmt.Errorf("%s has unknown reward %q", owner, room.Reward)
 		}
@@ -289,6 +306,9 @@ func (cfg *Config) validateLevel(scene *Scene, label string) error {
 			}
 		}
 	}
+	if bossCount > 1 {
+		return fmt.Errorf("%s: at most one room may be marked boss", label)
+	}
 	keys := map[string]bool{}
 	for _, room := range scene.Rooms {
 		if room.Key != "" {
@@ -300,7 +320,7 @@ func (cfg *Config) validateLevel(scene *Scene, label string) error {
 			return fmt.Errorf("%s: gate %s needs key %q but no room gives it", label, gate.ID, gate.Key)
 		}
 	}
-	if needBoons && len(scene.Boons) == 0 {
+	if needBoons && len(scene.Boons) == 0 && !cfg.Roguelike.Enabled() {
 		return fmt.Errorf("%s: a room rewards a boon but the scene has no boons", label)
 	}
 	for i, boon := range scene.Boons {
